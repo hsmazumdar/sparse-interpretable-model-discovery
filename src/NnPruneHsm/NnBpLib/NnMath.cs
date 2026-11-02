@@ -169,6 +169,8 @@ namespace VnnBp.VnnBpLib
                     return Sigmoid(z);
                 case 3:
                     return Sigmoid(z) - Centre;
+                case 10: // sine: y = sin(z), z = b + sum w*y_i (frequency = weights, phase = bias)
+                    return Math.Sin(z);
                 default:
                     return 0.0;
             }

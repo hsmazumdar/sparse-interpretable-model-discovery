@@ -241,10 +241,14 @@ namespace VnnBp.VnnBpLib
             int retrainCycles,
             int seed,
             ResearchLogger logger,
-            double eta)
+            double eta,
+            double absTol = 0.0)
         {
             double originalBaselineLoss = net.Evaluate(split.ValIn, split.ValOut).Loss;
             double allowedLoss = AllowedLoss(originalBaselineLoss, pruneFactor);
+            // Exp30: optional absolute tolerance (validation MSE, z-scored target) so pruning is not frozen
+            // when the dense baseline is already ~1e-7.
+            if (absTol > 0.0) allowedLoss = Math.Max(allowedLoss, originalBaselineLoss + absTol);
             int batchSize = Math.Max(1, net.maxConnections / 2);
             int attempts = 0;
             TrainingOptions ftOpt = new TrainingOptions();

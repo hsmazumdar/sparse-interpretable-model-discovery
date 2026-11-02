@@ -1,0 +1,16 @@
+evolve feynman_III_15_27 noise_0 23654 0.9929588871857333 39.3s
+evolve feynman_II_10_9 noise_0 23654 0.9814810834383437 39.3s
+evolve feynman_II_15_4 noise_0 23654 1.0 36.9s
+evolve feynman_II_27_18 noise_0 23654 0.9999999995518493 59.2s
+evolve feynman_II_37_1 noise_0 23654 1.0 38.1s
+evolve feynman_II_8_31 noise_0 23654 1.0 67.6s
+evolve feynman_I_12_4 noise_0 23654 0.97716404652295 38.1s
+evolve feynman_I_15_10 noise_0 23654 0.9956638488499224 37.5s
+evolve feynman_I_26_2 noise_0 23654 0.9974591915700858 40.4s
+evolve feynman_I_30_5 noise_0 23654 0.981981322899358 36.9s
+evolve feynman_I_37_4 noise_0 23654 0.9854715039542279 35.2s
+evolve feynman_I_47_23 noise_0 23654 0.9979304976136447 40.4s
+evolve feynman_I_6_2b noise_0 23654 0.9912672219546161 38.4s
+evolve strogatz_barmag1 noise_0 23654 0.9996525617963836 60.7s
+evolve strogatz_lv1 noise_0 23654 1.0 35.1s
+evolve strogatz_shearflow1 noise_0 23654 0.6520398726699006 35.4s

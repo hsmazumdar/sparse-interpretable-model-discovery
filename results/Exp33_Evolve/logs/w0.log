@@ -1,0 +1,19 @@
+evolve feynman_III_12_43 noise_0 23654 0.9999999999994703 36.7s
+evolve feynman_III_17_37 noise_0 23654 0.9759298872298144 41.4s
+evolve feynman_II_11_28 noise_0 23654 0.9997452257590597 42.6s
+evolve feynman_II_15_5 noise_0 23654 0.973337351105256 45.7s
+evolve feynman_II_34_2 noise_0 23654 0.9999951654618909 73.1s
+evolve feynman_II_38_14 noise_0 23654 0.9981569186251653 40.2s
+evolve feynman_II_8_7 noise_0 23654 -1.2184611085860197 36.5s
+evolve feynman_I_12_5 noise_0 23654 1.0 439.0s
+evolve feynman_I_16_6 noise_0 23654 0.9978838013327535 94.9s
+evolve feynman_I_27_6 noise_0 23654 0.9941759236286749 38.1s
+evolve feynman_I_34_1 noise_0 23654 0.9823299322420902 41.2s
+evolve feynman_I_39_1 noise_0 23654 1.0 36.0s
+evolve feynman_I_48_2 noise_0 23654 0.9998905890239352 58.0s
+evolve feynman_test_10 noise_0 23654 0.9990875775941133 39.1s
+<lambdifygenerated-1426>:2: RuntimeWarning: overflow encountered in exp
+  return exp(-1849/4)*exp(159.1*x0)*exp(-13.69*x0**2)
+evolve strogatz_barmag2 noise_0 23654 0.9983290619858035 135.3s
+evolve strogatz_lv2 noise_0 23654 1.0 358.5s
+evolve strogatz_shearflow2 noise_0 23654 0.6043936941285954 35.6s

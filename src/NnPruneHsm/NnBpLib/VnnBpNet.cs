@@ -992,6 +992,8 @@ namespace VnnBp.VnnBpLib
         /// <summary>dy/dz from stored output for neuron m.</summary>
         private double NeuronDyDz(int m)
         {
+            if (neuron[m].funno == 10)
+                return Math.Cos(neuron[m].nuIn); // sine unit: dy/dz = cos(z); nuIn holds z
             return NnMath.DyDzFromOutput(neuron[m].funno, neuron[m].nuOut);
         }
 
@@ -1901,7 +1903,7 @@ namespace VnnBp.VnnBpLib
             for (int i = 0; i < maxNeurons; i++)
             {
                 // funno 7 = QuadraticLinear (uncentered square inputs); must be accepted
-                if (neuron[i].funno < 0 || neuron[i].funno > 9)
+                if (neuron[i].funno < 0 || neuron[i].funno > 10)
                 {
                     result.IsValid = false;
                     result.Messages.Add("Neuron " + i + " has unrecognized funno.");
@@ -2001,6 +2003,8 @@ namespace VnnBp.VnnBpLib
                     sb.AppendFormat("n{0} = sigmoid({1}) - 0.5\r\n", j, body);
                 else if (neuron[j].funno == 2 || neuron[j].funno == 4)
                     sb.AppendFormat("n{0} = sigmoid({1})\r\n", j, body);
+                else if (neuron[j].funno == 10)
+                    sb.AppendFormat("n{0} = sin({1})\r\n", j, body);
                 else
                     sb.AppendFormat("n{0} = f{1}({2})\r\n", j, neuron[j].funno, body);
             }

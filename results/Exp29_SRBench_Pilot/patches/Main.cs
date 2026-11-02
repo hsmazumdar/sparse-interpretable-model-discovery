@@ -1,0 +1,1 @@
+public static class HsmMain { public static int Main(string[] a){ if(a.Length>0&&a[0]=="diag") return Diag.Run(a); if(a.Length>0&&a[0]=="srcsv") return VnnBp.VnnBpLib.Exp29Runner.Run(a); return VnnBp.VnnBpLib.Exp25Runner.Run(a);} }

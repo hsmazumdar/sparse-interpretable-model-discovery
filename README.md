@@ -78,3 +78,34 @@ Surviving wording is the **joint** prune–retrain–rollback pipeline on a mixe
 ## Known archive gaps
 
 `results/Exp14_Reproducibility/GAP_REPORT.md` lists missing per-seed files (often `predictions.csv` / `config.json` on later experiments). Exp02 seed packs are complete. Exp20 “missing=0” refers to the minimum gate file list, not every Exp14 filename.
+
+## Exp27–34: cross terms, SRBench pilot, shorter export, real data, many-operator extension
+
+Python 3 environment: `numpy`, `torch`, `sympy`, `pysr==2.7.2`, `pysindy`, `gplearn`, `pmlb` (SRBench data). The C# runner for Exp27–31 is `src/NnPruneHsm` (`Exp29Runner.cs`; build as above, or with Mono/`dotnet` using `results/Exp29_SRBench_Pilot/patches/`).
+Accuracy = test R² > 0.999; symbolic = SymPy equivalence with the true law (SRBench rule, 60 s limit, timeout = miss). The test split is never read during training, pruning, export or selection.
+
+| Exp | Result folder | Headline |
+|-----|---------------|----------|
+| 27 Product bank + step clip | `results/Exp27_FixCrossTerms/` | cross/mixed 0/10 → 10/10; L3 product law 0/20 → 20/20 at noise 0/0.02/0.05; 0 diverged |
+| 28 Sine unit | `results/Exp28_SineUnit/` | not adopted: sin(x) not identifiable from its cubic Taylor form on [−1, 1] |
+| 29 SRBench pilot | `results/Exp29_SRBench_Pilot/` | 67 Feynman/Strogatz problems (≤3 inputs), 5 seeds × noise 0/0.01 = 670 runs/method. acc/sym %: HSM 79.7/0.3, PySR 90.6/56.6, SINDy 46.0/19.9, gplearn 28.1/19.6 |
+| 30 Shorter export | `results/Exp30_ShorterExport/` | HSM 84.5/19.1; polynomial laws 97.1/75.3 (PySR 93.5, SINDy 78.2 sym); non-polynomial 0 sym. Median 18.6 s vs PySR 22.7 s |
+| 31 Real data | `results/Exp31_RealData/` | Kepler (log form) and Boyle exact in 19/20 runs each; raw Kepler 1/20 (PySR 18/20). ~0.4 s vs ~14 s for PySR |
+| 32 Big unit bank | `results/Exp32_BigBank/` | 29 smooth unit types in one pruned net. 134-run subset: 88.1/7.5 (Exp30 85.8/20.1) — more operators alone hurt symbolic recovery |
+| 33 GA of small typed nets | `results/Exp33_Evolve/` | 40.3/17.9; first exact non-polynomial recoveries (II_15_4, I_18_12, I_39_11) |
+| 34 GA + early exit | `results/Exp34_EarlyExit/` | experience-weighted early exit with K seed retrials by error-curve class: 86.6/23.1, non-poly sym 5.0 (PySR 46.0); 1,175 retrials, 441 rescued; median 13 generations; HSM fallback chosen in 77/134. Ablation without early exit (same budget): 86.6/26.9, non-poly sym 7.0, median 17 generations: the early exit did not help on this subset. |
+
+Design of Exp32–34: `results/Exp32_34_Design.md`. Per-run JSON for Exp29–34 is in `runs_archive/*.tar.gz` (extract into the result folder before rescoring).
+
+Reproduce (scripts assume the checkout at `/workspace/pruning_merge/repo` with a venv at `../venv`; edit the `cd`/`E29_OUT` lines in the `run*.sh` files for another location; `PY` = that Python):
+```bash
+PY scripts/exp29_data.py                                    # fetch SRBench pilot problems (PMLB)
+bash results/Exp30_ShorterExport/run_all.sh                 # HSM Exp30 export on the pilot (needs the C# runner)
+bash results/Exp32_BigBank/run.sh results/Exp32_BigBank/tasks_subset.txt
+bash results/Exp33_Evolve/run.sh 0 1 2 3                    # worker ids
+bash results/Exp34_EarlyExit/run.sh evolve34 4 0 1 2 3      # main run (4 workers)
+bash results/Exp34_EarlyExit/run.sh evolve34_noee 4 0 1 2 3 # ablation without early exit
+PY scripts/exp29_score.py results/Exp34_EarlyExit/runs results/Exp34_EarlyExit/scored.csv 60 4
+PY scripts/exp34_summary.py evolve34_noee
+```
+Results are pilot-scale (≤3 inputs, two noise levels; Exp32–34 one seed per problem) and exploratory. PySR remains more accurate overall and on non-polynomial laws.

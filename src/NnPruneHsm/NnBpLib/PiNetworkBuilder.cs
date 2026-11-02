@@ -469,6 +469,91 @@ namespace VnnBp.VnnBpLib
             }
         }
 
+        /// <summary>
+        /// Exp29 (SRBench bridge): N-input operator bank. Same unit mix and init as Create2DOperatorBank,
+        /// but with nIn inputs. Product units are installed separately with InstallPairProducts.
+        /// </summary>
+        public static VnnBpNet CreateNDOperatorBank(string name, int nIn, int hiddenCount,
+            int linearCount, int sigmoidCount, int quadSigmoidCount, int quadLinearCount, int randomSeed)
+        {
+            string cfg = string.Format("{0},{1},1,Fully Conn,{2}", name, nIn, hiddenCount);
+            VnnBpNet net = new VnnBpNet(cfg);
+            net.lossType = LossType.MeanSquaredError;
+            net.eta = 0.05;
+            net.etab = 0.05;
+            int hiddenSeen = 0;
+            for (int i = 0; i < net.maxNeurons; i++)
+            {
+                if (net.neuron[i].ihono == NuType.In) { net.neuron[i].funno = 1; net.neuron[i].bias = 0; }
+                else if (net.neuron[i].ihono == NuType.Out) net.neuron[i].funno = 1;
+                else
+                {
+                    if (hiddenSeen < linearCount) net.neuron[i].funno = 1;
+                    else if (hiddenSeen < linearCount + sigmoidCount) net.neuron[i].funno = 2;
+                    else if (hiddenSeen < linearCount + sigmoidCount + quadSigmoidCount) net.neuron[i].funno = 4;
+                    else net.neuron[i].funno = 7;
+                    hiddenSeen++;
+                }
+            }
+            ApplyXavierHe(net, randomSeed);
+            return net;
+        }
+
+        /// <summary>
+        /// Exp29: turn the last C(nIn,2) hidden units into product units x_a*x_b, one per input pair.
+        /// Returns the number installed.
+        /// </summary>
+        public static int InstallPairProducts(VnnBpNet net)
+        {
+            int nH = 0;
+            int[] hidden = new int[net.maxNeurons];
+            for (int i = 0; i < net.maxNeurons; i++)
+                if (net.neuron[i].ihono == NuType.Hdn) hidden[nH++] = i;
+            int nIn = net.inputs.Length;
+            int pairs = nIn * (nIn - 1) / 2;
+            int cursor = nH - pairs;
+            if (cursor < 0) cursor = 0;
+            int done = 0;
+            for (int a = 0; a < nIn; a++)
+                for (int b = a + 1; b < nIn && cursor < nH; b++, cursor++)
+                {
+                    int h = hidden[cursor];
+                    net.neuron[h].funno = 8;
+                    net.neuron[h].bias = 0.0;
+                    ZeroIncoming(net, h);
+                    SetEdge(net, net.inputs[a].sno, h, 1.0);
+                    SetEdge(net, net.inputs[b].sno, h, 1.0);
+                    done++;
+                }
+            return done;
+        }
+
+        /// <summary>
+        /// Turn nSine hidden units (just before the product/power units) into sine units (funno 10):
+        /// y = sin(b + sum w*y_i). Initialised as sin(x1), sin(x2), ... (weight 1 on one input, bias 0);
+        /// frequency (weights) and phase (bias) are trained like ordinary weights, with the same step clip.
+        /// </summary>
+        public static void InstallSineUnits(VnnBpNet net, int nSine, int nReservedAtEnd)
+        {
+            if (nSine <= 0) return;
+            int nH = 0;
+            int[] hidden = new int[net.maxNeurons];
+            for (int i = 0; i < net.maxNeurons; i++)
+                if (net.neuron[i].ihono == NuType.Hdn) hidden[nH++] = i;
+            int in0 = net.inputs[0].sno;
+            int in1 = net.inputs.Length > 1 ? net.inputs[1].sno : in0;
+            int cursor = nH - nReservedAtEnd - nSine;
+            if (cursor < 0) cursor = 0;
+            for (int t = 0; t < nSine && cursor < nH - nReservedAtEnd; t++, cursor++)
+            {
+                int h = hidden[cursor];
+                net.neuron[h].funno = 10;
+                net.neuron[h].bias = 0.0;
+                ZeroIncoming(net, h);
+                SetEdge(net, (t % 2 == 0) ? in0 : in1, h, 1.0);
+            }
+        }
+
         public static void SetEdgesFromFunno(VnnBpNet net, short srcFunno, double weight)
         {
             int output = net.outputs[0].sno;

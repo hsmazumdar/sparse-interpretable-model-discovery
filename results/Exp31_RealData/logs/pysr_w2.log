@@ -1,0 +1,35 @@
+pysr kepler_raw real 3 0.9999906814989281 23.1s
+pysr kepler_raw real 6 0.9999714362523884 16.3s
+pysr kepler_raw real 9 0.9997492977409492 14.8s
+pysr kepler_raw real 12 0.9999998615660659 14.6s
+pysr kepler_raw real 15 0.9993840849475318 15.7s
+pysr kepler_raw real 18 0.9994640695818269 13.9s
+pysr kepler_sq real 1 0.9988570252423968 14.6s
+pysr kepler_sq real 4 0.9953916734728318 14.3s
+pysr kepler_sq real 7 0.9992636278339722 14.4s
+pysr kepler_sq real 10 0.998853651894974 14.2s
+pysr kepler_sq real 13 0.998796964282757 14.0s
+pysr kepler_sq real 16 0.9998645165515256 13.6s
+pysr kepler_sq real 19 -0.025031229177756353 14.6s
+<lambdifygenerated-14>:2: RuntimeWarning: divide by zero encountered in divide
+  return x0*((x0 + 1.1183488)*((-7.928567e-5)*x0 + 0.0004760581*sin(x0*(x0 + 0.02052139))) + 1.499204) + 9.0636575e-5 + 1.0994088e-5/x0
+pysr kepler_log real 2 nan 13.5s
+pysr kepler_log real 5 0.9999930860695436 12.8s
+pysr kepler_log real 8 0.9999999938244086 13.1s
+pysr kepler_log real 11 0.9999894283526236 14.8s
+pysr kepler_log real 14 0.999999953268148 13.6s
+pysr kepler_log real 17 0.9999995025625893 13.6s
+pysr kepler_log real 20 0.9999999990175156 13.3s
+pysr boyle_raw real 3 0.9996050730890096 15.1s
+pysr boyle_raw real 6 0.9999201730023696 14.8s
+pysr boyle_raw real 9 0.9989861406231481 14.7s
+pysr boyle_raw real 12 0.9995891640209777 14.2s
+pysr boyle_raw real 15 0.9999124374857642 15.7s
+pysr boyle_raw real 18 0.9999705054078599 15.8s
+pysr boyle_log real 1 0.9999852730316042 13.3s
+pysr boyle_log real 4 0.9999515457152202 14.9s
+pysr boyle_log real 7 0.999789452954091 13.8s
+pysr boyle_log real 10 0.9999573501537737 14.3s
+pysr boyle_log real 13 0.9998058246927688 14.9s
+pysr boyle_log real 16 0.9999084415009231 13.8s
+pysr boyle_log real 19 0.999917293869252 13.2s

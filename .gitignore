@@ -19,3 +19,7 @@ packages/
 .env.*
 *.pfx
 *.snk
+__pycache__/
+results/*/runs/
+results/Exp31_RealData/Exp31_Results.docx
+results/*/PROGRESS.md

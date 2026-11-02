@@ -29,6 +29,9 @@ namespace VnnBp.VnnBpLib
             string bank = "product";
             string part = "all";
             string lawsArg = null;
+            double baseClip = 0.0;
+            string srcName = "Exp22_KnownLaws";
+            string outName = "Exp25_OperatorExtension";
             if (args != null)
             {
                 for (int i = 0; i < args.Length; i++)
@@ -46,6 +49,15 @@ namespace VnnBp.VnnBpLib
                         part = args[++i].Trim().ToLowerInvariant();
                     if (args[i] == "--laws" && i + 1 < args.Length)
                         lawsArg = args[++i];
+                    // fix-cross-terms: fixed per-weight SGD step clip for every run (0 = Exp25 behaviour)
+                    if (args[i] == "--clip" && i + 1 < args.Length)
+                        baseClip = double.Parse(args[++i], CultureInfo.InvariantCulture);
+                    if (args[i] == "--sin" && i + 1 < args.Length)
+                        NSin = int.Parse(args[++i], CultureInfo.InvariantCulture);
+                    if (args[i] == "--src" && i + 1 < args.Length)
+                        srcName = args[++i];
+                    if (args[i] == "--out" && i + 1 < args.Length)
+                        outName = args[++i];
                 }
             }
             if (bank != "product" && bank != "power" && bank != "both")
@@ -58,7 +70,7 @@ namespace VnnBp.VnnBpLib
             if (!retrainSet) opt.RetrainCycles = 5000;
 
             string root = Exp22Runner.ProjectRoot();
-            string outRoot = Path.Combine(root, "Results", "Exp25_OperatorExtension");
+            string outRoot = Path.Combine(root, "Results", outName);
             Directory.CreateDirectory(outRoot);
             File.WriteAllText(Path.Combine(outRoot, "PROTOCOL.md"), ProtocolText());
 
@@ -68,7 +80,7 @@ namespace VnnBp.VnnBpLib
                 + " epochs=" + opt.DenseEpochs + " retrain=" + opt.RetrainCycles);
 
             if (part == "all" || part == "laws")
-                RunLaws(opt, root, outRoot, bank, nProd, nPow, lawsArg);
+                RunLaws(opt, root, outRoot, bank, nProd, nPow, lawsArg, srcName, baseClip);
             if (part == "all" || part == "kepler")
                 RunKepler(opt, root, outRoot, bank, nProd, nPow);
             return 0;
@@ -152,9 +164,10 @@ namespace VnnBp.VnnBpLib
             return true;
         }
 
-        private static void RunLaws(PiOptions opt, string root, string outRoot, string bank, int nProd, int nPow, string lawsArg)
+        private static void RunLaws(PiOptions opt, string root, string outRoot, string bank, int nProd, int nPow, string lawsArg,
+            string srcName = "Exp22_KnownLaws", double baseClip = 0.0)
         {
-            string srcRoot = Path.Combine(root, "Results", "Exp22_KnownLaws");
+            string srcRoot = Path.Combine(root, "Results", srcName);
             string[] laws = new string[] { "L1", "L2", "L3", "L4" };
             if (!string.IsNullOrEmpty(lawsArg))
                 laws = lawsArg.Split(',');
@@ -170,10 +183,11 @@ namespace VnnBp.VnnBpLib
                     string noiseName = Path.GetFileName(noises[ni]);
                     string cell = Path.Combine(outRoot, bank, law, noiseName);
                     Directory.CreateDirectory(cell);
-                    bool passE = law == "L1";
-                    int bad = RunLawSeeds(opt, noises[ni], cell, bank, nProd, nPow, passE, 0.0, false);
+                    // Pass E (diagonal OLS) only on the purely diagonal problems, as in Exp12/Exp22.
+                    bool passE = law == "L1" || law == "diag";
+                    int bad = RunLawSeeds(opt, noises[ni], cell, bank, nProd, nPow, passE, baseClip, false);
                     string clipPath = Path.Combine(cell, "CLIP.txt");
-                    if (!File.Exists(clipPath) && bad > 5)
+                    if (baseClip <= 0.0 && !File.Exists(clipPath) && bad > 5)
                     {
                         File.WriteAllText(clipPath, "gradient_clip=0.5\r\nreason=nonfinite " + bad.ToString(CultureInfo.InvariantCulture) + " of " + opt.SeedCount.ToString(CultureInfo.InvariantCulture) + "\r\n");
                         Console.WriteLine("CLIP " + bank + " " + law + " " + noiseName + " bad=" + bad);
@@ -351,6 +365,9 @@ namespace VnnBp.VnnBpLib
             return File.Exists(Path.Combine(dst, "diverged.txt"));
         }
 
+        /// <summary>add-sine-unit: number of extra sine hidden units (law runs only; 0 = Exp25/Exp27 bank).</summary>
+        public static int NSin = 0;
+
         private static VnnBpNet MakeNet(int H, int seed, int nProd, int nPow, double clip, bool kepler)
         {
             int lin, sig, q4, q7;
@@ -373,8 +390,12 @@ namespace VnnBp.VnnBpLib
                     q4 = rest - lin - sig;
                 }
             }
+            int nSin = kepler ? 0 : NSin;
+            // Sine units are extra hidden units: the 22-unit base bank keeps its type counts.
+            H += nSin; q7 += nSin;
             VnnBpNet net = PiNetworkBuilder.Create2DOperatorBank("Exp25", H, lin, sig, q4, q7, seed, false);
             PiNetworkBuilder.InstallOperatorExtension(net, nProd, nPow);
+            PiNetworkBuilder.InstallSineUnits(net, nSin, nProd + nPow);
             net.lossType = LossType.MeanSquaredError;
             net.eta = 0.05;
             net.etab = 0.05;

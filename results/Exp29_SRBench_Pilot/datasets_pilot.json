@@ -1,0 +1,708 @@
+[
+ {
+  "dataset": "feynman_III_12_43",
+  "n": 100000,
+  "n_features": 2,
+  "features": [
+   "n",
+   "h"
+  ],
+  "formula_line": "L = n*(h/(2*pi))"
+ },
+ {
+  "dataset": "feynman_III_15_12",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "U",
+   "k",
+   "d"
+  ],
+  "formula_line": "E_n = 2*U*(1-cos(k*d))"
+ },
+ {
+  "dataset": "feynman_III_15_14",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "h",
+   "E_n",
+   "d"
+  ],
+  "formula_line": "m = (h/(2*pi))**2/(2*E_n*d**2)"
+ },
+ {
+  "dataset": "feynman_III_15_27",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "alpha",
+   "n",
+   "d"
+  ],
+  "formula_line": "k = 2*pi*alpha/(n*d)"
+ },
+ {
+  "dataset": "feynman_III_17_37",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "beta",
+   "alpha",
+   "theta"
+  ],
+  "formula_line": "f = beta*(1+alpha*cos(theta))"
+ },
+ {
+  "dataset": "feynman_III_7_38",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "mom",
+   "B",
+   "h"
+  ],
+  "formula_line": "omega = 2*mom*B/(h/(2*pi))"
+ },
+ {
+  "dataset": "feynman_III_8_54",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "E_n",
+   "t",
+   "h"
+  ],
+  "formula_line": "prob = sin(E_n*t/(h/(2*pi)))**2"
+ },
+ {
+  "dataset": "feynman_II_10_9",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "sigma_den",
+   "epsilon",
+   "chi"
+  ],
+  "formula_line": "Ef = sigma_den/epsilon*1/(1+chi)"
+ },
+ {
+  "dataset": "feynman_II_11_28",
+  "n": 100000,
+  "n_features": 2,
+  "features": [
+   "n",
+   "alpha"
+  ],
+  "formula_line": "theta = 1+n*alpha/(1-(n*alpha/3))"
+ },
+ {
+  "dataset": "feynman_II_13_23",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "rho_c_0",
+   "v",
+   "c"
+  ],
+  "formula_line": "rho_c = rho_c_0/sqrt(1-v**2/c**2)"
+ },
+ {
+  "dataset": "feynman_II_13_34",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "rho_c_0",
+   "v",
+   "c"
+  ],
+  "formula_line": "j = rho_c_0*v/sqrt(1-v**2/c**2)"
+ },
+ {
+  "dataset": "feynman_II_15_4",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "mom",
+   "B",
+   "theta"
+  ],
+  "formula_line": "E_n = -mom*B*cos(theta)"
+ },
+ {
+  "dataset": "feynman_II_15_5",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "p_d",
+   "Ef",
+   "theta"
+  ],
+  "formula_line": "E_n = -p_d*Ef*cos(theta)"
+ },
+ {
+  "dataset": "feynman_II_24_17",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "omega",
+   "c",
+   "d"
+  ],
+  "formula_line": "k = sqrt(omega**2/c**2-pi**2/d**2)"
+ },
+ {
+  "dataset": "feynman_II_27_16",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "epsilon",
+   "c",
+   "Ef"
+  ],
+  "formula_line": "flux = epsilon*c*Ef**2"
+ },
+ {
+  "dataset": "feynman_II_27_18",
+  "n": 100000,
+  "n_features": 2,
+  "features": [
+   "epsilon",
+   "Ef"
+  ],
+  "formula_line": "E_den = epsilon*Ef**2"
+ },
+ {
+  "dataset": "feynman_II_34_2",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "q",
+   "v",
+   "r"
+  ],
+  "formula_line": "mom = q*v*r/2"
+ },
+ {
+  "dataset": "feynman_II_34_29a",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "q",
+   "h",
+   "m"
+  ],
+  "formula_line": "mom = q*h/(4*pi*m)"
+ },
+ {
+  "dataset": "feynman_II_34_2a",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "q",
+   "v",
+   "r"
+  ],
+  "formula_line": "I = q*v/(2*pi*r)"
+ },
+ {
+  "dataset": "feynman_II_37_1",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "mom",
+   "B",
+   "chi"
+  ],
+  "formula_line": "E_n = mom*(1+chi)*B"
+ },
+ {
+  "dataset": "feynman_II_38_14",
+  "n": 100000,
+  "n_features": 2,
+  "features": [
+   "Y",
+   "sigma"
+  ],
+  "formula_line": "mu_S = Y/(2*(1+sigma))"
+ },
+ {
+  "dataset": "feynman_II_3_24",
+  "n": 100000,
+  "n_features": 2,
+  "features": [
+   "Pwr",
+   "r"
+  ],
+  "formula_line": "flux = Pwr/(4*pi*r**2)"
+ },
+ {
+  "dataset": "feynman_II_4_23",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "q",
+   "epsilon",
+   "r"
+  ],
+  "formula_line": "Volt = q/(4*pi*epsilon*r)"
+ },
+ {
+  "dataset": "feynman_II_8_31",
+  "n": 100000,
+  "n_features": 2,
+  "features": [
+   "epsilon",
+   "Ef"
+  ],
+  "formula_line": "E_den = epsilon*Ef**2/2"
+ },
+ {
+  "dataset": "feynman_II_8_7",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "q",
+   "epsilon",
+   "d"
+  ],
+  "formula_line": "E_n = 3/5*q**2/(4*pi*epsilon*d)"
+ },
+ {
+  "dataset": "feynman_I_10_7",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "m_0",
+   "v",
+   "c"
+  ],
+  "formula_line": "m = m_0/sqrt(1-v**2/c**2)"
+ },
+ {
+  "dataset": "feynman_I_12_1",
+  "n": 100000,
+  "n_features": 2,
+  "features": [
+   "mu",
+   "Nn"
+  ],
+  "formula_line": "F = mu*Nn"
+ },
+ {
+  "dataset": "feynman_I_12_4",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "q1",
+   "epsilon",
+   "r"
+  ],
+  "formula_line": "Ef = q1*r/(4*pi*epsilon*r**3)"
+ },
+ {
+  "dataset": "feynman_I_12_5",
+  "n": 100000,
+  "n_features": 2,
+  "features": [
+   "q2",
+   "Ef"
+  ],
+  "formula_line": "F = q2*Ef"
+ },
+ {
+  "dataset": "feynman_I_14_3",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "m",
+   "g",
+   "z"
+  ],
+  "formula_line": "U = m*g*z"
+ },
+ {
+  "dataset": "feynman_I_14_4",
+  "n": 100000,
+  "n_features": 2,
+  "features": [
+   "k_spring",
+   "x"
+  ],
+  "formula_line": "U = 1/2*k_spring*x**2"
+ },
+ {
+  "dataset": "feynman_I_15_10",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "m_0",
+   "v",
+   "c"
+  ],
+  "formula_line": "p = m_0*v/sqrt(1-v**2/c**2)"
+ },
+ {
+  "dataset": "feynman_I_16_6",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "c",
+   "v",
+   "u"
+  ],
+  "formula_line": "v1 = (u+v)/(1+u*v/c**2)"
+ },
+ {
+  "dataset": "feynman_I_18_12",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "r",
+   "F",
+   "theta"
+  ],
+  "formula_line": "tau = r*F*sin(theta)"
+ },
+ {
+  "dataset": "feynman_I_25_13",
+  "n": 100000,
+  "n_features": 2,
+  "features": [
+   "q",
+   "C"
+  ],
+  "formula_line": "Volt = q/C"
+ },
+ {
+  "dataset": "feynman_I_26_2",
+  "n": 100000,
+  "n_features": 2,
+  "features": [
+   "n",
+   "theta2"
+  ],
+  "formula_line": "theta1 = arcsin(n*sin(theta2))"
+ },
+ {
+  "dataset": "feynman_I_27_6",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "d1",
+   "d2",
+   "n"
+  ],
+  "formula_line": "foc = 1/(1/d1+n/d2)"
+ },
+ {
+  "dataset": "feynman_I_29_4",
+  "n": 100000,
+  "n_features": 2,
+  "features": [
+   "omega",
+   "c"
+  ],
+  "formula_line": "k = omega/c"
+ },
+ {
+  "dataset": "feynman_I_30_3",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "Int_0",
+   "theta",
+   "n"
+  ],
+  "formula_line": "Int = Int_0*sin(n*theta/2)**2/sin(theta/2)**2"
+ },
+ {
+  "dataset": "feynman_I_30_5",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "lambd",
+   "d",
+   "n"
+  ],
+  "formula_line": "theta = arcsin(lambd/(n*d))"
+ },
+ {
+  "dataset": "feynman_I_34_1",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "c",
+   "v",
+   "omega_0"
+  ],
+  "formula_line": "omega = omega_0/(1-v/c)"
+ },
+ {
+  "dataset": "feynman_I_34_14",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "c",
+   "v",
+   "omega_0"
+  ],
+  "formula_line": "omega = (1+v/c)/sqrt(1-v**2/c**2)*omega_0"
+ },
+ {
+  "dataset": "feynman_I_34_27",
+  "n": 100000,
+  "n_features": 2,
+  "features": [
+   "omega",
+   "h"
+  ],
+  "formula_line": "E_n = (h/(2*pi))*omega"
+ },
+ {
+  "dataset": "feynman_I_37_4",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "I1",
+   "I2",
+   "delta"
+  ],
+  "formula_line": "Int = I1+I2+2*sqrt(I1*I2)*cos(delta)"
+ },
+ {
+  "dataset": "feynman_I_39_1",
+  "n": 100000,
+  "n_features": 2,
+  "features": [
+   "pr",
+   "V"
+  ],
+  "formula_line": "E_n = 3/2*pr*V"
+ },
+ {
+  "dataset": "feynman_I_39_11",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "gamma",
+   "pr",
+   "V"
+  ],
+  "formula_line": "E_n = 1/(gamma-1)*pr*V"
+ },
+ {
+  "dataset": "feynman_I_43_31",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "mob",
+   "T",
+   "kb"
+  ],
+  "formula_line": "D = mob*kb*T"
+ },
+ {
+  "dataset": "feynman_I_47_23",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "gamma",
+   "pr",
+   "rho"
+  ],
+  "formula_line": "c = sqrt(gamma*pr/rho)"
+ },
+ {
+  "dataset": "feynman_I_48_2",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "m",
+   "v",
+   "c"
+  ],
+  "formula_line": "E_n = m*c**2/sqrt(1-v**2/c**2)"
+ },
+ {
+  "dataset": "feynman_I_6_2",
+  "n": 100000,
+  "n_features": 2,
+  "features": [
+   "sigma",
+   "theta"
+  ],
+  "formula_line": "f = exp(-(theta/sigma)**2/2)/(sqrt(2*pi)*sigma)"
+ },
+ {
+  "dataset": "feynman_I_6_2a",
+  "n": 100000,
+  "n_features": 1,
+  "features": [
+   "theta"
+  ],
+  "formula_line": "f = exp(-theta**2/2)/sqrt(2*pi)"
+ },
+ {
+  "dataset": "feynman_I_6_2b",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "sigma",
+   "theta",
+   "theta1"
+  ],
+  "formula_line": "f = exp(-((theta-theta1)/sigma)**2/2)/(sqrt(2*pi)*sigma)"
+ },
+ {
+  "dataset": "feynman_test_10",
+  "n": 100000,
+  "n_features": 3,
+  "features": [
+   "c",
+   "v",
+   "theta2"
+  ],
+  "formula_line": "theta1 = arccos((cos(theta2)-v/c)/(1-v/c*cos(theta2)))"
+ },
+ {
+  "dataset": "strogatz_bacres1",
+  "n": 400,
+  "n_features": 2,
+  "features": [
+   "x",
+   "y"
+  ],
+  "formula_line": "x' = 20 - x - (x * y)/(1+0.5 * x**2)"
+ },
+ {
+  "dataset": "strogatz_bacres2",
+  "n": 400,
+  "n_features": 2,
+  "features": [
+   "x",
+   "y"
+  ],
+  "formula_line": "y' = 10 - (x * y)/(1+0.5 * x**2)"
+ },
+ {
+  "dataset": "strogatz_barmag1",
+  "n": 400,
+  "n_features": 2,
+  "features": [
+   "x",
+   "y"
+  ],
+  "formula_line": "x' = 0.5 * sin(x - y) - sin(x)"
+ },
+ {
+  "dataset": "strogatz_barmag2",
+  "n": 400,
+  "n_features": 2,
+  "features": [
+   "x",
+   "y"
+  ],
+  "formula_line": "y' = 0.5 * sin(y - x) - sin(y)"
+ },
+ {
+  "dataset": "strogatz_glider1",
+  "n": 400,
+  "n_features": 2,
+  "features": [
+   "x",
+   "y"
+  ],
+  "formula_line": "x' = -0.05 * x**2 - sin(y)"
+ },
+ {
+  "dataset": "strogatz_glider2",
+  "n": 400,
+  "n_features": 2,
+  "features": [
+   "x",
+   "y"
+  ],
+  "formula_line": "y' = x - cos(y)/x"
+ },
+ {
+  "dataset": "strogatz_lv1",
+  "n": 400,
+  "n_features": 2,
+  "features": [
+   "x",
+   "y"
+  ],
+  "formula_line": "x' = 3  * x - 2  * x * y - x**2"
+ },
+ {
+  "dataset": "strogatz_lv2",
+  "n": 400,
+  "n_features": 2,
+  "features": [
+   "x",
+   "y"
+  ],
+  "formula_line": "y' = 2 * y - x * y - y**2"
+ },
+ {
+  "dataset": "strogatz_predprey1",
+  "n": 400,
+  "n_features": 2,
+  "features": [
+   "x",
+   "y"
+  ],
+  "formula_line": "x' = x  * ( 4 - x - (y)/(1+x) )"
+ },
+ {
+  "dataset": "strogatz_predprey2",
+  "n": 400,
+  "n_features": 2,
+  "features": [
+   "x",
+   "y"
+  ],
+  "formula_line": "y' = y * ( (x)/(1+x) - 0.075 * y )"
+ },
+ {
+  "dataset": "strogatz_shearflow1",
+  "n": 400,
+  "n_features": 2,
+  "features": [
+   "x",
+   "y"
+  ],
+  "formula_line": "x' = cot(y) * cos(x)"
+ },
+ {
+  "dataset": "strogatz_shearflow2",
+  "n": 400,
+  "n_features": 2,
+  "features": [
+   "x",
+   "y"
+  ],
+  "formula_line": "y' = (cos(y)**2 + 0.1 *  sin(y)**2) * sin(x)"
+ },
+ {
+  "dataset": "strogatz_vdp1",
+  "n": 400,
+  "n_features": 2,
+  "features": [
+   "x",
+   "y"
+  ],
+  "formula_line": "x' = 10 *  (y - (1)/(3) * (x**3-x))"
+ },
+ {
+  "dataset": "strogatz_vdp2",
+  "n": 400,
+  "n_features": 2,
+  "features": [
+   "x",
+   "y"
+  ],
+  "formula_line": "y' = -(1)/(10) * x"
+ }
+]

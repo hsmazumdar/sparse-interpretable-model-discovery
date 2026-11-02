@@ -1,0 +1,16 @@
+bigbank feynman_III_15_27 noise_0 23654 0.999835327117203 73.9s
+bigbank feynman_II_10_9 noise_0 23654 0.9999129695886041 68.8s
+bigbank feynman_II_15_4 noise_0 23654 0.9999679328751143 65.8s
+bigbank feynman_II_27_18 noise_0 23654 0.9999999999730135 42.6s
+bigbank feynman_II_37_1 noise_0 23654 0.9999991239355628 352.2s
+bigbank feynman_II_8_31 noise_0 23654 0.9999999999876877 47.0s
+bigbank feynman_I_12_4 noise_0 23654 -2.944247683860871 64.0s
+bigbank feynman_I_15_10 noise_0 23654 nan 66.5s
+bigbank feynman_I_26_2 noise_0 23654 0.9998648059777352 62.1s
+bigbank feynman_I_30_5 noise_0 23654 0.9998431929316963 66.4s
+bigbank feynman_I_37_4 noise_0 23654 0.9999741504134948 67.1s
+bigbank feynman_I_47_23 noise_0 23654 0.9999925471893824 66.3s
+bigbank feynman_I_6_2b noise_0 23654 0.999690355142401 188.0s
+bigbank strogatz_barmag1 noise_0 23654 0.9999991620556645 33.8s
+bigbank strogatz_lv1 noise_0 23654 0.9999900820477103 22.3s
+bigbank strogatz_shearflow1 noise_0 23654 0.948706960373352 33.7s

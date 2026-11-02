@@ -1,0 +1,12 @@
+gplearn kepler_raw real 1 0.9997324509143843 136.7s
+gplearn kepler_raw real 4 0.9999988462571583 132.6s
+gplearn kepler_raw real 7 0.9999965289649975 130.2s
+gplearn kepler_raw real 10 0.999682337294785 129.3s
+gplearn kepler_raw real 13 0.9995650073715158 127.7s
+gplearn kepler_raw real 16 0.9997973304179736 124.7s
+gplearn kepler_raw real 19 0.9984471978711885 137.1s
+gplearn kepler_sq real 2 0.9987044366435825 225.1s
+gplearn kepler_sq real 5 0.9702100224430992 771.8s
+gplearn kepler_sq real 8 0.9970469935103802 365.1s
+gplearn kepler_sq real 11 0.9993129640007768 267.2s
+gplearn kepler_sq real 14 -466.3176831903082 1743.4s

@@ -1,0 +1,12 @@
+gplearn boyle_log real 18 0.9976751879131694 126.7s
+gplearn boyle_log real 15 0.9942011119716704 153.6s
+gplearn boyle_log real 12 0.9975876637999456 134.4s
+gplearn boyle_log real 9 0.9726399156463081 135.9s
+gplearn boyle_log real 6 0.9972828446083626 137.3s
+gplearn boyle_log real 3 0.9995841334436173 150.3s
+gplearn boyle_raw real 20 0.9881397065162041 255.9s
+gplearn boyle_raw real 17 0.9479104671903267 297.8s
+gplearn boyle_raw real 14 0.9999294244000827 200.4s
+gplearn boyle_raw real 11 0.8111670219788731 649.8s
+gplearn boyle_raw real 8 0.9987660412663011 362.5s
+gplearn boyle_raw real 5 0.9997995837216244 135.1s
