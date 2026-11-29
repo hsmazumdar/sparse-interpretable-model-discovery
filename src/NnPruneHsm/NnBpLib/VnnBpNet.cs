@@ -38,16 +38,27 @@ namespace VnnBp.VnnBpLib
         public int connTypeNo = 0;
         public double eta = 0.01;
         public double etab = 0.01;
-        /// <summary>Max absolute weight/bias step. 0 leaves the update unchanged.</summary>
-        public double gradClip = 0.0;
-        /// <summary>Power path: physical input = gain * source output.</summary>
-        public double powerInputGain = 1.0;
-        /// <summary>Power path: neuron output = sign(a)*|a|^k / div.</summary>
-        public double powerOutputDiv = 1.0;
         /// <summary>Loss for gradient updates. Default MSE preserves legacy training behaviour.</summary>
         public LossType lossType = LossType.MeanSquaredError;
+        /// <summary>
+        /// Hsm 24112026 (Step 1): when true (legacy), CleanupTopologyAfterPruning also merges every
+        /// 1-input/1-output NONLINEAR hidden neuron (sigmoid, centred, quadratic) into a single straight
+        /// connection. In a sparse "Partly Conn" net most hidden neurons are 1-in/1-out, so one small cut
+        /// linearised almost the whole net and every prune attempt collapsed (val loss ~0.248).
+        /// Step 3 (Prof. Mazumdar, 24 Nov 2026 23:53): his rule is enforced again everywhere - every
+        /// 1-in/1-out neuron is ALWAYS replaced by one connection (w = w_in * w_out). Auto / early / noise
+        /// no longer set this false. Set false only for a deliberate experiment.
+        /// </summary>
+        public bool AllowNonlinearContraction = true;
+        /// <summary>
+        /// Hsm 24112026 (Step 2, "noise" mode): if > 0, FineTuneSampleCycles trains with UpdateNet(TrainNoise),
+        /// i.e. a random value in [-10*TrainNoise, +10*TrainNoise] is added to the net input of every
+        /// sigmoid / centred / quadratic neuron on every training sample. Evaluation stays noise-free.
+        /// Default 0 = unchanged behaviour (experiment runners never set it).
+        /// </summary>
+        public double TrainNoise = 0;
         public static string[] ihoName = new string[] { "in", "out", "hdn" };//ihono=> in=0, out=1, hidden=2
-        public static string[] funName = new string[] { "nil", "y=x", "exp+", "exp+-", "sqrt", "dly=1", "dly=d", "sq", "prod", "pow" }; // "sqrt"=QuadraticSigmoid (4); "sq"=QuadraticLinear (7); prod=8; pow=9
+        public static string[] funName = new string[] { "nil", "y=x", "exp+", "exp+-", "sqrt", "dly=1", "dly=d", "sq" }; // "sqrt"=QuadraticSigmoid (4); "sq"=QuadraticLinear (7)
         public static string[] connTypeName = new string[] { "No Conn", "In Layer Conn", "All Layer Conn", "Fully Conn", "Partly Conn" };
         public bool plotUpdate = false;
         public bool newUpdate = false;
@@ -90,8 +101,13 @@ namespace VnnBp.VnnBpLib
             //DeleteAllConnections();
         }
         //**********************************************************
+        // Hsm 29112026 (Step 8): seed for the random biases/weights of a NEW net (0 = time based, as before).
+        // Set by the batch experiments (Exp40) so that every run can be reproduced exactly.
+        public static int WeightSeed = 0;
         public bool SetConfigData2(string configStr)
         {  //configStr contains=>"maxIn, maxOut, connType, layer1, layer2, ..."
+            if (WeightSeed != 0)
+                rnd = new Random(WeightSeed);
 
             if (configStr == "")
                 return false;
@@ -209,7 +225,7 @@ namespace VnnBp.VnnBpLib
                     connTypeNo = 4;
                     break;
                 case "Partly Conn"://Partly Conn
-                    PartiallyConnected(nuLayers);
+                    RandomPartiallyConnected(nuLayers); //Hsm 23112026: random Partly Conn for a NEW net
                     connTypeNo = 5;
                     break;
                 default:
@@ -231,7 +247,7 @@ namespace VnnBp.VnnBpLib
                             FullyConnected(nuLayers);
                             break;
                         case 5://Partly Conn
-                            PartiallyConnected(nuLayers);
+                            RandomPartiallyConnected(nuLayers); //Hsm 23112026: random Partly Conn for a NEW net
                             break;
                     }
                     break;
@@ -393,6 +409,265 @@ namespace VnnBp.VnnBpLib
             return true;
         }
         //**********************************************************
+        //********************************************************** Partly Conn (random) - Hsm 23112026
+        // Percentage of the cross-layer connections (fully connected, no within-layer) kept by "Partly Conn".
+        public static double PartialPercent = 30.0;
+        // Seed for choosing the random connections; 0 = a new seed each time. The seed used is kept in LastPartialSeed
+        // and the number of connections made in LastPartialCount.
+        public static int PartialSeed = 0;
+        public static int LastPartialSeed = 0;
+        public static int LastPartialCount = 0;
+        //**********************************************************
+        // Layer index of every neuron, in the network's own numbering (inputs, hidden layers..., outputs).
+        public static int[] LayerOfNeuron(int[] lyr)
+        {
+            int n = 0;
+            for (int i = 0; i < lyr.Length; i++)
+                n += lyr[i];
+            int[] lyrOf = new int[n];
+            int s = 0;
+            for (int i = 0; i < lyr.Length; i++)
+                for (int k = 0; k < lyr[i]; k++)
+                    lyrOf[s++] = i;
+            return lyrOf;
+        }
+        //**********************************************************
+        // Connections in a fully connected net with no connection inside a layer:
+        // every neuron feeds every neuron of every later layer.
+        public static int CrossLayerCount(int[] lyr)
+        {
+            long c = 0, before = 0;
+            for (int i = 0; i < lyr.Length; i++)
+            {
+                c += before * lyr[i];
+                before += lyr[i];
+            }
+            return (int)c;
+        }
+        //**********************************************************
+        // "Partly Conn" for a NEW network: keep PartialPercent % of the cross-layer connections, chosen at random
+        // (a connection may skip layers). Two neurons of the same layer are never connected. Afterwards every
+        // hidden/output neuron is given at least one input and every input/hidden neuron at least one output, so no
+        // neuron starts dead; this can add a few connections above the percentage.
+        public void RandomPartiallyConnected(int[] lyr)
+        {
+            int[] lyrOf = LayerOfNeuron(lyr);
+            int n = lyrOf.Length;
+            int lastLayer = lyr.Length - 1;
+            int total = CrossLayerCount(lyr);
+            int[] cs = new int[total];
+            int[] cd = new int[total];
+            int t = 0;
+            for (int i = 0; i < n; i++)
+                for (int j = i + 1; j < n; j++)
+                    if (lyrOf[i] < lyrOf[j])
+                    {
+                        cs[t] = i;
+                        cd[t] = j;
+                        t++;
+                    }
+            int seed = PartialSeed != 0 ? PartialSeed : (Environment.TickCount & 0x7fffffff);
+            if (seed == 0)
+                seed = 1;
+            LastPartialSeed = seed;
+            Random r = new Random(seed);
+            for (int a = t - 1; a > 0; a--)          // random order of the candidate connections
+            {
+                int b = r.Next(a + 1);
+                int x = cs[a]; cs[a] = cs[b]; cs[b] = x;
+                x = cd[a]; cd[a] = cd[b]; cd[b] = x;
+            }
+            double pct = Math.Max(0.0, Math.Min(100.0, PartialPercent));
+            int keep = (int)Math.Round(t * pct / 100.0);
+            if (keep < 1 && t > 0)
+                keep = 1;
+            bool[,] use = new bool[n, n];
+            int[] nIn = new int[n];
+            int[] nOut = new int[n];
+            for (int a = 0; a < keep; a++)
+            {
+                use[cs[a], cd[a]] = true;
+                nIn[cd[a]]++;
+                nOut[cs[a]]++;
+            }
+            for (int a = keep; a < t; a++)            // repair dead neurons, still in random order
+            {
+                bool needIn = lyrOf[cd[a]] > 0 && nIn[cd[a]] == 0;
+                bool needOut = lyrOf[cs[a]] < lastLayer && nOut[cs[a]] == 0;
+                if (needIn || needOut)
+                {
+                    use[cs[a], cd[a]] = true;
+                    nIn[cd[a]]++;
+                    nOut[cs[a]]++;
+                }
+            }
+            ArrayList al = new ArrayList();           // same order as FullyConnected: by source, then destination
+            for (int i = 0; i < n; i++)
+                for (int j = i + 1; j < n; j++)
+                    if (use[i, j])
+                    {
+                        VnnBpConnection cn = new VnnBpConnection();
+                        cn.srcNuNo = (short)i;
+                        cn.dstNuNo = (short)j;
+                        cn.wgt = (rnd.NextDouble() - 0.5) * 2.0;
+                        al.Add(cn);
+                    }
+            maxConnections = al.Count;
+            conn = new VnnBpConnection[maxConnections];
+            for (int i = 0; i < maxConnections; i++)
+                conn[i] = (VnnBpConnection)al[i];
+            LastPartialCount = maxConnections;
+            if (MixedTypes)
+                AssignRandomHiddenTypes(lyrOf, r);     //Hsm 29112026 Step 4: random mixed neuron types
+            else
+                LastMixedTypeSummary = "";
+        }
+        //**********************************************************
+        //********************************************************** Mixed neuron types (random) - Hsm 29112026, Step 4
+        // When MixedTypes is on, a NEW "Partly Conn" net gets a random type for every hidden neuron, chosen from
+        // MixedTypePool with the given shares (exact quota, random order, same seed as the connections, so
+        // LastPartialSeed reproduces the same net). Input neurons stay y=x and output neurons stay exp+ (sigmoid).
+        // Pruning then removes the neurons that are not needed; the types that survive are the model chosen.
+        public static bool MixedTypes = false;
+        // "name:share" pairs; names as in funName: y=x, exp+, exp+-, sqrt (quadratic-sigmoid), sq (quadratic-linear)
+        public static string MixedTypePool = "y=x:20,exp+:20,exp+-:20,sqrt:20,sq:20";
+        public static string LastMixedTypeSummary = "";
+        //**********************************************************
+        // Parses MixedTypePool into funno codes and shares; returns false (with a message) if it is not valid.
+        public static bool ParseTypePool(string pool, out short[] fun, out double[] share, out string err)
+        {
+            List<short> f = new List<short>();
+            List<double> w = new List<double>();
+            err = "";
+            fun = null;
+            share = null;
+            if (pool == null || pool.Trim() == "")
+            {
+                err = "empty type list";
+                return false;
+            }
+            foreach (string item in pool.Split(','))
+            {
+                string t = item.Trim();
+                if (t == "")
+                    continue;
+                string name = t;
+                double wt = 1.0;
+                int c = t.LastIndexOf(':');
+                if (c > 0)
+                {
+                    name = t.Substring(0, c).Trim();
+                    if (!double.TryParse(t.Substring(c + 1).Trim().TrimEnd('%'), System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out wt) || wt < 0)
+                    {
+                        err = "bad share in '" + t + "'";
+                        return false;
+                    }
+                }
+                int code = Array.IndexOf(funName, name);
+                if (code != 1 && code != 2 && code != 3 && code != 4 && code != 7)
+                {
+                    err = "unknown type '" + name + "' (use y=x, exp+, exp+-, sqrt, sq)";
+                    return false;
+                }
+                if (wt > 0)
+                {
+                    f.Add((short)code);
+                    w.Add(wt);
+                }
+            }
+            double sum = 0;
+            foreach (double x in w) sum += x;
+            if (f.Count == 0 || sum <= 0)
+            {
+                err = "no type with a share above 0";
+                return false;
+            }
+            fun = f.ToArray();
+            share = w.ToArray();
+            return true;
+        }
+        //**********************************************************
+        private void AssignRandomHiddenTypes(int[] lyrOf, Random r)
+        {
+            short[] fun;
+            double[] share;
+            string err;
+            if (!ParseTypePool(MixedTypePool, out fun, out share, out err))
+            {
+                LastMixedTypeSummary = "type list not valid (" + err + "): all hidden neurons left as exp+";
+                return;
+            }
+            int lastLayer = lyrOf[lyrOf.Length - 1];
+            List<int> hid = new List<int>();
+            for (int i = 0; i < lyrOf.Length; i++)
+                if (lyrOf[i] > 0 && lyrOf[i] < lastLayer)
+                    hid.Add(i);
+            int h = hid.Count;
+            if (h == 0)
+            {
+                LastMixedTypeSummary = "no hidden neurons";
+                return;
+            }
+            double sum = 0;
+            foreach (double x in share) sum += x;
+            // exact quota per type (largest remainder), then shuffled over the hidden neurons
+            int[] cnt = new int[fun.Length];
+            double[] rem = new double[fun.Length];
+            int given = 0;
+            for (int k = 0; k < fun.Length; k++)
+            {
+                double q = h * share[k] / sum;
+                cnt[k] = (int)Math.Floor(q);
+                rem[k] = q - cnt[k];
+                given += cnt[k];
+            }
+            while (given < h)
+            {
+                int best = 0;
+                for (int k = 1; k < fun.Length; k++)
+                    if (rem[k] > rem[best]) best = k;
+                cnt[best]++;
+                rem[best] = -1;
+                given++;
+            }
+            short[] typ = new short[h];
+            int t = 0;
+            for (int k = 0; k < fun.Length; k++)
+                for (int m = 0; m < cnt[k]; m++)
+                    typ[t++] = fun[k];
+            for (int a = h - 1; a > 0; a--)
+            {
+                int b = r.Next(a + 1);
+                short x = typ[a]; typ[a] = typ[b]; typ[b] = x;
+            }
+            for (int a = 0; a < h; a++)
+                neuron[hid[a]].funno = typ[a];
+            LastMixedTypeSummary = HiddenTypeSummary();
+        }
+        //**********************************************************
+        // Count of hidden neurons of each type, e.g. "y=x:4 exp+:4 sqrt:5" (for logs and the title bar).
+        public string HiddenTypeSummary()
+        {
+            int[] c = new int[funName.Length];
+            int tot = 0;
+            for (int i = 0; i < maxNeurons; i++)
+            {
+                if (neuron[i] == null || neuron[i].ihono != NuType.Hdn)
+                    continue;
+                int f = neuron[i].funno;
+                if (f >= 0 && f < c.Length) c[f]++;
+                tot++;
+            }
+            StringBuilder sb = new StringBuilder();
+            for (int f = 0; f < c.Length; f++)
+                if (c[f] > 0)
+                    sb.Append((sb.Length > 0 ? " " : "") + funName[f] + ":" + c[f]);
+            return tot == 0 ? "none" : sb.ToString();
+        }
+        //**********************************************************
+        // Used when a saved network is loaded (SetConfigData): only allocates the connection slots, which the loader
+        // then fills from the file. Not used for new networks any more (see RandomPartiallyConnected).
         private void PartiallyConnected(int[] lyr)
         {
             conn = new VnnBpConnection[maxConnections];
@@ -713,13 +988,14 @@ namespace VnnBp.VnnBpLib
                 nuMax += lyr[i];
             }
 
+            int[] lyrOf = LayerOfNeuron(lyr); //Hsm 23112026: no connections within a layer, in any mode
             int sNo = 0;
             ArrayList al = new ArrayList();
             for (int i = 0; i < nuMax - 1; i++)
             {
                 for (int j = i + 1; j < nuMax; j++)
                 {
-                    if (j >= lyr[0])
+                    if (j >= lyr[0] && lyrOf[i] < lyrOf[j])
                     {
                         VnnBpConnection cn = new VnnBpConnection();
                         cn.srcNuNo = (short)i;
@@ -828,146 +1104,13 @@ namespace VnnBp.VnnBpLib
             }
         }
 
-        private double ClipStep(double step)
-        {
-            if (gradClip > 0.0)
-            {
-                if (step > gradClip) return gradClip;
-                if (step < -gradClip) return -gradClip;
-            }
-            return step;
-        }
-
-        /// <summary>
-        /// Up to two incoming edges with the largest absolute weight above 1e-8.
-        /// </summary>
-        private void BestIncoming(int dst, int want, int[] srcOut, int[] connOut, double[] wOut)
-        {
-            for (int t = 0; t < want; t++)
-            {
-                srcOut[t] = -1;
-                connOut[t] = -1;
-                wOut[t] = 0.0;
-            }
-            for (int c = 0; c < maxConnections; c++)
-            {
-                if (conn[c].dstNuNo != dst) continue;
-                int src = conn[c].srcNuNo;
-                if (src < 0 || src >= maxNeurons || src == 9999) continue;
-                double w = conn[c].wgt;
-                if (!NnMath.IsFinite(w) || Math.Abs(w) <= 1e-8) continue;
-                for (int t = 0; t < want; t++)
-                {
-                    bool better = srcOut[t] < 0
-                        || Math.Abs(w) > Math.Abs(wOut[t])
-                        || (Math.Abs(Math.Abs(w) - Math.Abs(wOut[t])) <= 1e-15 && c < connOut[t]);
-                    if (!better) continue;
-                    for (int u = want - 1; u > t; u--)
-                    {
-                        srcOut[u] = srcOut[u - 1];
-                        connOut[u] = connOut[u - 1];
-                        wOut[u] = wOut[u - 1];
-                    }
-                    srcOut[t] = src;
-                    connOut[t] = c;
-                    wOut[t] = w;
-                    break;
-                }
-            }
-        }
-
-        public void ProductSources(int dst, out int srcA, out int srcB)
-        {
-            int[] s = new int[2];
-            int[] c = new int[2];
-            double[] w = new double[2];
-            BestIncoming(dst, 2, s, c, w);
-            srcA = s[0];
-            srcB = s[1];
-        }
-
-        public void PowerSource(int dst, out int src, out double k, out int connIndex)
-        {
-            int[] s = new int[1];
-            int[] c = new int[1];
-            double[] w = new double[1];
-            BestIncoming(dst, 1, s, c, w);
-            src = s[0];
-            connIndex = c[0];
-            k = w[0];
-        }
-
-        private void BackpropSpecial(int dn, int sn)
-        {
-            short dFun = neuron[dn].funno;
-            double destDelta = neuron[dn].errout * NnMath.DyDzFromOutput(dFun, neuron[dn].nuOut);
-            if (dFun == 8)
-            {
-                int a, b;
-                ProductSources(dn, out a, out b);
-                if (sn == a && b >= 0)
-                    neuron[sn].errout += neuron[b].nuOut * destDelta;
-                else if (sn == b && a >= 0)
-                    neuron[sn].errout += neuron[a].nuOut * destDelta;
-                return;
-            }
-            int src;
-            double k;
-            int connK;
-            PowerSource(dn, out src, out k, out connK);
-            if (sn != src || src < 0) return;
-            double dpk, dpa;
-            NnMath.PowerSigned(neuron[src].nuOut, k, powerInputGain, powerOutputDiv, out dpk, out dpa);
-            if (NnMath.IsFinite(dpa))
-                neuron[sn].errout += destDelta * dpa;
-        }
-
-        private void ApplyPowerWeightStep(int connIndex, int dn)
-        {
-            int src;
-            double k;
-            int which;
-            PowerSource(dn, out src, out k, out which);
-            if (which != connIndex || src < 0) return;
-            double dpk, dpa;
-            NnMath.PowerSigned(neuron[src].nuOut, k, powerInputGain, powerOutputDiv, out dpk, out dpa);
-            if (!NnMath.IsFinite(dpk)) return;
-            double next = conn[connIndex].wgt - ClipStep(eta * neuron[dn].errin * dpk);
-            if (NnMath.IsFinite(next))
-                conn[connIndex].wgt = next;
-        }
-
         //**********************************************************
         /// <summary>
         /// Set neuron output from net input without mutating nuIn for overflow avoidance.
         /// funno 4 (legacy "sqrt") is QuadraticSigmoid: y = sigmoid(z).
-        /// funno 8 is the product of its two live inputs. funno 9 is sign(a)*|a|^k.
         /// </summary>
         private void SetNeuronOutputFromNetInput(int m)
         {
-            if (neuron[m].funno == 8)
-            {
-                int a, b;
-                ProductSources(m, out a, out b);
-                if (a >= 0 && b >= 0)
-                    neuron[m].nuOut = neuron[a].nuOut * neuron[b].nuOut;
-                else
-                    neuron[m].nuOut = 0.0;
-                neuron[m].nuIn = neuron[m].nuOut;
-                return;
-            }
-            if (neuron[m].funno == 9)
-            {
-                int src;
-                double k;
-                int connK;
-                PowerSource(m, out src, out k, out connK);
-                double aval = (src >= 0) ? neuron[src].nuOut : 0.0;
-                double dpk, dpa;
-                neuron[m].nuOut = NnMath.PowerSigned(aval, k, powerInputGain, powerOutputDiv, out dpk, out dpa);
-                neuron[m].nuIn = neuron[m].nuOut;
-                return;
-            }
             neuron[m].nuOut = NnMath.Activate(neuron[m].funno, neuron[m].nuIn);
         }
 
@@ -992,8 +1135,6 @@ namespace VnnBp.VnnBpLib
         /// <summary>dy/dz from stored output for neuron m.</summary>
         private double NeuronDyDz(int m)
         {
-            if (neuron[m].funno == 10)
-                return Math.Cos(neuron[m].nuIn); // sine unit: dy/dz = cos(z); nuIn holds z
             return NnMath.DyDzFromOutput(neuron[m].funno, neuron[m].nuOut);
         }
 
@@ -1148,11 +1289,6 @@ namespace VnnBp.VnnBpLib
                 short dFun = neuron[dn].funno;
                 if (dFun == 0 || dFun == 5 || dFun == 6)
                     continue;
-                if (dFun == 8 || dFun == 9)
-                {
-                    BackpropSpecial(dn, sn);
-                    continue;
-                }
 
                 double destDelta;
                 if (lossType == LossType.BinaryCrossEntropy && neuron[dn].ihono == NuType.Out)
@@ -1198,34 +1334,28 @@ namespace VnnBp.VnnBpLib
                 dn = conn[n].dstNuNo;
                 sn = conn[n].srcNuNo;
                 short dFun = neuron[dn].funno;
-                if (dFun == 0 || dFun == 5 || dFun == 6 || dFun == 8)
+                if (dFun == 0 || dFun == 5 || dFun == 6)
                     continue;
-                if (dFun == 9)
-                {
-                    ApplyPowerWeightStep(n, dn);
-                    continue;
-                }
                 if (NnMath.UsesCenteredSquareInputs(dFun))
                 {
                     double centeredSource = neuron[sn].nuOut - NnMath.Centre;
-                    conn[n].wgt -= ClipStep(eta * neuron[dn].errin * centeredSource * centeredSource);
+                    conn[n].wgt -= eta * neuron[dn].errin * centeredSource * centeredSource;
                 }
                 else if (NnMath.UsesUncenteredSquareInputs(dFun))
                 {
                     double ySrc = neuron[sn].nuOut;
-                    conn[n].wgt -= ClipStep(eta * neuron[dn].errin * ySrc * ySrc);
+                    conn[n].wgt -= eta * neuron[dn].errin * ySrc * ySrc;
                 }
                 else
                 {
                     // Ordinary connection: dL/dw = delta_j * y_i (also for centred-sigmoid destinations)
-                    conn[n].wgt -= ClipStep(eta * neuron[dn].errin * neuron[sn].nuOut);
+                    conn[n].wgt -= eta * neuron[dn].errin * neuron[sn].nuOut;
                 }
             }
             for (n = 0; n < maxNeurons; n++)
             {
-                if (neuron[n].ihono == NuType.In) continue;
-                if (neuron[n].funno == 8 || neuron[n].funno == 9) continue;
-                neuron[n].bias -= ClipStep(etab * neuron[n].errin);
+                if (neuron[n].ihono != NuType.In)
+                    neuron[n].bias -= etab * neuron[n].errin;
             }
             return er;
         }
@@ -1846,7 +1976,8 @@ namespace VnnBp.VnnBpLib
                     inputs[i].value = inRows[rn][i];
                 for (int i = 0; i < maxOutputs; i++)
                     outputs[i].value = outRows[rn][i];
-                UpdateNet();
+                if (TrainNoise > 0) UpdateNet(TrainNoise); //Hsm 24112026
+                else UpdateNet();
                 totalLoss += ReinforceConnections();
             }
 
@@ -1903,7 +2034,7 @@ namespace VnnBp.VnnBpLib
             for (int i = 0; i < maxNeurons; i++)
             {
                 // funno 7 = QuadraticLinear (uncentered square inputs); must be accepted
-                if (neuron[i].funno < 0 || neuron[i].funno > 10)
+                if (neuron[i].funno < 0 || neuron[i].funno > 7)
                 {
                     result.IsValid = false;
                     result.Messages.Add("Neuron " + i + " has unrecognized funno.");
@@ -1939,39 +2070,6 @@ namespace VnnBp.VnnBpLib
             {
                 if (neuron[j].ihono == NuType.In)
                     continue;
-                if (neuron[j].funno == 8)
-                {
-                    int a, b;
-                    ProductSources(j, out a, out b);
-                    if (a >= 0 && b >= 0)
-                        sb.AppendFormat(System.Globalization.CultureInfo.InvariantCulture, "n{0} = n{1}*n{2}\r\n", j, a, b);
-                    else
-                        sb.AppendFormat(System.Globalization.CultureInfo.InvariantCulture, "n{0} = 0\r\n", j);
-                    continue;
-                }
-                if (neuron[j].funno == 9)
-                {
-                    int src;
-                    double k;
-                    int connK;
-                    PowerSource(j, out src, out k, out connK);
-                    if (src < 0)
-                    {
-                        sb.AppendFormat(System.Globalization.CultureInfo.InvariantCulture, "n{0} = 0\r\n", j);
-                        continue;
-                    }
-                    string srcName = "n" + src.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                    string inside = srcName;
-                    if (Math.Abs(powerInputGain - 1.0) > 1e-12)
-                        inside = srcName + "*" + powerInputGain.ToString("G6", System.Globalization.CultureInfo.InvariantCulture);
-                    string divTxt = "";
-                    if (Math.Abs(powerOutputDiv - 1.0) > 1e-12)
-                        divTxt = "/" + powerOutputDiv.ToString("G6", System.Globalization.CultureInfo.InvariantCulture);
-                    sb.AppendFormat(System.Globalization.CultureInfo.InvariantCulture,
-                        "n{0} = sign({1})*|{2}|^{3}{4} a^k\r\n",
-                        j, srcName, inside, k.ToString("R", System.Globalization.CultureInfo.InvariantCulture), divTxt);
-                    continue;
-                }
                 System.Text.StringBuilder terms = new System.Text.StringBuilder();
                 terms.AppendFormat(System.Globalization.CultureInfo.InvariantCulture,
                     "{0:G15}", neuron[j].bias);
@@ -2003,8 +2101,6 @@ namespace VnnBp.VnnBpLib
                     sb.AppendFormat("n{0} = sigmoid({1}) - 0.5\r\n", j, body);
                 else if (neuron[j].funno == 2 || neuron[j].funno == 4)
                     sb.AppendFormat("n{0} = sigmoid({1})\r\n", j, body);
-                else if (neuron[j].funno == 10)
-                    sb.AppendFormat("n{0} = sin({1})\r\n", j, body);
                 else
                     sb.AppendFormat("n{0} = f{1}({2})\r\n", j, neuron[j].funno, body);
             }
@@ -2223,65 +2319,155 @@ namespace VnnBp.VnnBpLib
         {
             for (int i = 0; i < maxNeurons; i++)
             {
-                if (IsProtectedNeuron(i))
-                    continue;
-                // Supported ordinary types: linear, sigmoid, centred, quadratic-sigmoid.
-                // funno 7 (square-linear) is not contracted into a linear destination:
-                // that would replace y_i^2 with y_i.
-                short f = neuron[i].funno;
-                if (f < 1 || f > 4)
-                    continue;
-
-                int inEdge = -1, outEdge = -1, inCount = 0, outCount = 0;
-                for (int c = 0; c < maxConnections; c++)
-                {
-                    if (conn[c].dstNuNo == i) { inEdge = c; inCount++; }
-                    if (conn[c].srcNuNo == i) { outEdge = c; outCount++; }
-                }
-                if (inCount != 1 || outCount != 1)
-                    continue;
-
-                int src = conn[inEdge].srcNuNo;
-                int dst = conn[outEdge].dstNuNo;
-                if (src == dst)
-                    continue;
-
-                double wij = conn[inEdge].wgt;
-                double wjk = conn[outEdge].wgt;
-                double bj = neuron[i].bias;
-                double mergedWeight = wij * wjk;
-
-                int existing = -1;
-                for (int c = 0; c < maxConnections; c++)
-                {
-                    if (c == inEdge || c == outEdge) continue;
-                    if (conn[c].srcNuNo == src && conn[c].dstNuNo == dst)
-                    { existing = c; break; }
-                }
-                if (existing >= 0)
-                {
-                    conn[existing].wgt += mergedWeight;
-                    conn[outEdge].srcNuNo = 9999;
-                    conn[outEdge].dstNuNo = 9999;
-                }
-                else
-                {
-                    conn[outEdge].srcNuNo = (short)src;
-                    conn[outEdge].dstNuNo = (short)dst;
-                    conn[outEdge].wgt = mergedWeight;
-                }
-                // Bias absorb is exact for linear; approximate seed for nonlinear (retrain recovers).
-                neuron[dst].bias += wjk * bj;
-
-                conn[inEdge].srcNuNo = 9999;
-                conn[inEdge].dstNuNo = 9999;
-                sort_connections();
-                if (f == 1) LastLinearContractions++;
-                else LastNonlinearContractions++;
-                DeleteNeuronAt(i);
-                return true;
+                if (TryContractNeuronAt(i, AllowNonlinearContraction))
+                    return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// Hsm 24112026 (Step 1): merge the one-input/one-output hidden neuron i (src -> i -> dst) into
+        /// src -> dst. allowNonlinear=false allows only the exact case: linear neuron (funno 1) whose
+        /// destination does not square its inputs (funno 4/7). Returns false if i cannot be merged.
+        /// </summary>
+        public bool TryContractNeuronAt(int i, bool allowNonlinear)
+        {
+            return TryContractNeuronAt(i, allowNonlinear, false);
+        }
+
+        /// <summary>
+        /// Hsm 29112026 (Step 9): allowSquare = true also merges a 1-input "sq" neuron (funno 7, y^2), which
+        /// replaces y^2 by y. The structural clean-up never does this (decision a: a needed square must survive);
+        /// only the auto-prune search TRIES it as an ordinary cut, judged by retraining and the validation gate.
+        /// </summary>
+        public bool TryContractNeuronAt(int i, bool allowNonlinear, bool allowSquare)
+        {
+            if (i < 0 || i >= maxNeurons)
+                return false;
+            if (IsProtectedNeuron(i))
+                return false;
+            // Supported ordinary types: linear, sigmoid, centred, quadratic-sigmoid.
+            // funno 7 (square-linear) is not contracted into a linear destination:
+            // that would replace y_i^2 with y_i.
+            short f = neuron[i].funno;
+            bool okType = (f >= 1 && f <= 4) || (allowSquare && f == 7);
+            if (!okType)
+                return false;
+            if (!allowNonlinear && f != 1)
+                return false;
+
+            int inEdge = -1, outEdge = -1, inCount = 0, outCount = 0;
+            for (int c = 0; c < maxConnections; c++)
+            {
+                if (conn[c].dstNuNo == i) { inEdge = c; inCount++; }
+                if (conn[c].srcNuNo == i) { outEdge = c; outCount++; }
+            }
+            if (inCount == 1 && outCount > 1)
+                return TryContractSingleInputFanOut(i, inEdge, allowNonlinear); //Hsm 29112026 Step 5
+            if (inCount != 1 || outCount != 1)
+                return false;
+
+            int src = conn[inEdge].srcNuNo;
+            int dst = conn[outEdge].dstNuNo;
+            if (src == dst)
+                return false;
+            if (!allowNonlinear &&
+                (NnMath.UsesCenteredSquareInputs(neuron[dst].funno) ||
+                 NnMath.UsesUncenteredSquareInputs(neuron[dst].funno)))
+                return false; // a squaring destination makes even a linear merge inexact
+
+            double wij = conn[inEdge].wgt;
+            double wjk = conn[outEdge].wgt;
+            double bj = neuron[i].bias;
+            double mergedWeight = wij * wjk;
+
+            int existing = -1;
+            for (int c = 0; c < maxConnections; c++)
+            {
+                if (c == inEdge || c == outEdge) continue;
+                if (conn[c].srcNuNo == src && conn[c].dstNuNo == dst)
+                { existing = c; break; }
+            }
+            if (existing >= 0)
+            {
+                conn[existing].wgt += mergedWeight;
+                conn[outEdge].srcNuNo = 9999;
+                conn[outEdge].dstNuNo = 9999;
+            }
+            else
+            {
+                conn[outEdge].srcNuNo = (short)src;
+                conn[outEdge].dstNuNo = (short)dst;
+                conn[outEdge].wgt = mergedWeight;
+            }
+            // Bias absorb is exact for linear; approximate seed for nonlinear (retrain recovers).
+            neuron[dst].bias += wjk * bj;
+
+            conn[inEdge].srcNuNo = 9999;
+            conn[inEdge].dstNuNo = 9999;
+            sort_connections();
+            if (f == 1) LastLinearContractions++;
+            else LastNonlinearContractions++;
+            DeleteNeuronAt(i);
+            return true;
+        }
+
+        /// <summary>
+        /// Hsm 29112026 (Step 5, Prof. Mazumdar): a hidden neuron i with ONE input (src -> i) and SEVERAL outputs
+        /// (i -> d1, i -> d2, ...) is removed and every output becomes a direct connection src -> dk with weight
+        /// w(src,i) * w(i,dk); the bias of i is absorbed into each destination (bias_dk += w(i,dk) * bias_i).
+        /// A direct connection src -> dk that already exists is merged with it (rule 2). Exact for a linear neuron
+        /// feeding non-squaring destinations; otherwise an approximate structural step that retraining and the
+        /// validation gate judge, as for the 1-in/1-out merge.
+        /// </summary>
+        private bool TryContractSingleInputFanOut(int i, int inEdge, bool allowNonlinear)
+        {
+            short f = neuron[i].funno;
+            int src = conn[inEdge].srcNuNo;
+            double wij = conn[inEdge].wgt;
+            double bj = neuron[i].bias;
+            if (!allowNonlinear)
+            {
+                if (f != 1)
+                    return false;
+                for (int c = 0; c < maxConnections; c++)
+                    if (conn[c].srcNuNo == i &&
+                        (NnMath.UsesCenteredSquareInputs(neuron[conn[c].dstNuNo].funno) ||
+                         NnMath.UsesUncenteredSquareInputs(neuron[conn[c].dstNuNo].funno)))
+                        return false;
+            }
+            for (int c = 0; c < maxConnections; c++)
+            {
+                if (c == inEdge || conn[c].srcNuNo != i)
+                    continue;
+                int dst = conn[c].dstNuNo;
+                if (dst == src)
+                    return false;
+            }
+            for (int c = 0; c < maxConnections; c++)
+            {
+                if (c == inEdge || conn[c].srcNuNo != i)
+                    continue;
+                int dst = conn[c].dstNuNo;
+                double wjk = conn[c].wgt;
+                neuron[dst].bias += wjk * bj;
+                conn[c].srcNuNo = (short)src;   // i -> dst becomes src -> dst
+                conn[c].wgt = wij * wjk;
+            }
+            conn[inEdge].srcNuNo = 9999;
+            conn[inEdge].dstNuNo = 9999;
+            sort_connections();
+            MergeParallelConnections();          // rule 2: src -> dst may now exist twice
+            if (f == 1) LastLinearContractions++;
+            else LastNonlinearContractions++;
+            DeleteNeuronAt(i);
+            return true;
+        }
+
+        /// <summary>Hsm 24112026: true for ordinary hidden neurons (not input, output or delay).</summary>
+        public bool IsPrunableHiddenNeuron(int i)
+        {
+            return i >= 0 && i < maxNeurons && !IsProtectedNeuron(i);
         }
 
         /// <summary>Compatibility alias.</summary>
@@ -2315,16 +2501,49 @@ namespace VnnBp.VnnBpLib
             }
         }
 
+        public int LastParallelMerges;
+
+        /// <summary>
+        /// Hsm 24112026 (Step 3, rule 2 of Prof. Mazumdar): several connections between the same two neurons
+        /// are normalised to ONE connection whose weight is the sum (exact, also for square-input neurons:
+        /// w1(y-.5)^2 + w2(y-.5)^2 = (w1+w2)(y-.5)^2). Returns the number of connections removed.
+        /// </summary>
+        public int MergeParallelConnections()
+        {
+            int merged = 0;
+            for (int i = 0; i < maxConnections; i++)
+            {
+                if (conn[i].srcNuNo == 9999) continue;
+                for (int j = i + 1; j < maxConnections; j++)
+                {
+                    if (conn[j].srcNuNo == conn[i].srcNuNo && conn[j].dstNuNo == conn[i].dstNuNo)
+                    {
+                        conn[i].wgt += conn[j].wgt;
+                        conn[j].srcNuNo = 9999;
+                        conn[j].dstNuNo = 9999;
+                        merged++;
+                    }
+                }
+            }
+            if (merged > 0)
+                sort_connections();
+            LastParallelMerges += merged;
+            return merged;
+        }
+
         public void CleanupTopologyAfterPruning()
         {
             LastRemovedZeroInput = 0;
             LastRemovedZeroOutput = 0;
             LastLinearContractions = 0;
             LastNonlinearContractions = 0;
+            LastParallelMerges = 0;
             bool changed;
             do
             {
                 changed = false;
+                if (MergeParallelConnections() > 0) //Hsm 24112026 rule 2
+                    changed = true;
                 if (RemoveNoInputOrNoOutputHiddenNeuronsOnce())
                     changed = true;
                 if (ContractSingleInputSingleOutputNeuronOnce())

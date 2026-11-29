@@ -168,21 +168,9 @@ namespace VnnBp
                     Environment.ExitCode = code;
                     return;
                 }
-                if (cmd == "--exp22" || cmd == "/exp22" || cmd == "--exp-22")
+                if (cmd == "--exp40" || cmd == "/exp40" || cmd == "--exp-40")   //Hsm 29112026 Step 8
                 {
-                    int code = Exp22Runner.Run(args);
-                    Environment.ExitCode = code;
-                    return;
-                }
-                if (cmd == "--exp23" || cmd == "/exp23" || cmd == "--exp-23")
-                {
-                    int code = Exp23Runner.Run(args);
-                    Environment.ExitCode = code;
-                    return;
-                }
-                if (cmd == "--exp25" || cmd == "/exp25" || cmd == "--exp-25")
-                {
-                    int code = Exp25Runner.Run(args);
+                    int code = Exp40Runner.Run(args);
                     Environment.ExitCode = code;
                     return;
                 }
@@ -206,9 +194,9 @@ namespace VnnBp
                     Console.WriteLine("  --exp19           pi never used as train/prune objective");
                     Console.WriteLine("  --exp20           manuscript rewrite minimum gates");
                     Console.WriteLine("  --exp19-20        run Exp19 then Exp20");
-                    Console.WriteLine("  --exp22           four known laws (HSM graph)");
-                    Console.WriteLine("  --exp23           Kepler folds (after exp23_kepler.py)");
-                    Console.WriteLine("  --exp25           product and power operators");
+                    Console.WriteLine("  --exp40           mixed neuron types + auto prune batch (Step 8)");
+                    Console.WriteLine("      [--seeds 10] [--targets circle,ellipse,line,xor,ring] [--configs mixed,sigmoid]");
+                    Console.WriteLine("      [--layers 10,10] [--pct 40] [--samples 2000]");
                     Console.WriteLine("  Data are generated WITHOUT Math.PI.");
                     return;
                 }

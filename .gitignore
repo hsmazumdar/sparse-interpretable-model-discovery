@@ -2,10 +2,11 @@
 *.docx
 *.doc
 manuscript/
+Manuscript/
 Nn2MathModel*.md
 _build_Nn2MathModel*.py
 
-# Build artifacts
+# Build artifacts and local runs
 bin/
 obj/
 .vs/
@@ -13,13 +14,14 @@ obj/
 *.suo
 *.userosscache
 packages/
+src/Results/
+__pycache__/
+push_log.txt
+_update/
 
 # Secrets
 .env
 .env.*
 *.pfx
 *.snk
-__pycache__/
-results/*/runs/
-results/Exp31_RealData/Exp31_Results.docx
-results/*/PROGRESS.md
+push_to_github.bat

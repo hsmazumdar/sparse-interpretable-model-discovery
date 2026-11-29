@@ -25,6 +25,20 @@ namespace VnnBp
         public double[][] outData;
         VnnBpLib.DatasetSplit dataSplit;
         VnnBpLib.ResearchLogger researchLogger;
+        // Hsm 24112026 (Step 1): full copy of the net taken before each Prune press, so right-click undo
+        // works even after neurons/connections were compacted away.
+        VnnBpLib.NetworkSnapshot prePruneSnapshot = null;
+        // Hsm 24112026 (Step 2): prune WHILE training. Prune box: "early" [fraction], "noise" [level], or both.
+        bool tpEarly = false, tpNoiseMode = false;
+        double tpEarlyFrac = 0.10;      // early: first prune when val loss <= 10% of the loss at Train start
+        double tpNoiseLevel = 0.05;     // noise: UpdateNet(noise) adds a value in [-10*noise, +10*noise]
+        double tpInitLoss = -1, tpBest = double.MaxValue, tpLastTriggerLoss = double.MaxValue;
+        int tpChecksSinceBest = 0, tpFailedAtPlateau = 0, tpSteps = 0;
+        bool tpStarted = false;
+        int tpConnStart = 0, tpNeuStart = 0;
+        VnnBpLib.AutoPruner tpPruner = null;
+        const int TpPlateauChecks = 20;  // 20 checks x 10 ticks without a 1% gain = levelled off
+        const int TpStepBudget = 20;     // cut attempts per pruning step
         int trainEpochCounter;
         const int DataRandomSeed = 42;
         bool useCorrectedMath = true; // comparison mode: true=corrected, false=legacy name path
@@ -37,7 +51,12 @@ namespace VnnBp
         int pz = 0;
         int thisNet = -1;
         long count = 0;
-        double enlrg = 1.01;
+        // Hsm 24112026 (Step 0): weight enlargement OFF by default. Multiplying all weights by 1.01 every
+        // epoch saturates the sigmoids; then removing any connection breaks the large-weight cancellation,
+        // the output sigmoid saturates and retraining cannot recover (prune attempts all fail, loss ~0.24).
+        // Set EnlargeGainStart = 1.01 to restore the old behaviour.
+        const double EnlargeGainStart = 1.00;
+        double enlrg = EnlargeGainStart;
         int pronCount = 0;
         double pruneMin = 0;
         int bakno;
@@ -246,6 +265,7 @@ namespace VnnBp
                 //LoadData(false); //Hsm 25072023
                 minErr = double.MaxValue;
                 trainEpochCounter = 0;
+                ResetTrainPrune(); //Hsm 24112026 (Step 2)
                 btnTrainStop.Text = "Stop";
                 timer1.Interval = 10;
                 timer1.Start();
@@ -316,7 +336,8 @@ namespace VnnBp
                     net.outputs[i].value = trOut[rn][i];
                     if (trOut[rn][i] > 0.5) tpPos++;
                 }
-                net.UpdateNet();
+                if (net.TrainNoise > 0) net.UpdateNet(net.TrainNoise); //Hsm 24112026 (Step 2, noise mode)
+                else net.UpdateNet();
                 if (useCorrectedMath)
                     error += net.ReinforceConnections();
                 else
@@ -349,6 +370,8 @@ namespace VnnBp
             lblIntErr.Text = intError.ToString();
 
             trainEpochCounter++;
+            if (trainEpochCounter % 10 == 0 && TrainPruneCheck()) //Hsm 24112026 (Step 2)
+                return;
             // Validation metrics + research log every 10 ticks (avoid slowing training)
             if (researchLogger != null && (trainEpochCounter % 10 == 0))
             {
@@ -440,7 +463,7 @@ namespace VnnBp
             errMx = 0;
             ptr = 0;
             zm = 1;
-            enlrg = 1.01;
+            enlrg = EnlargeGainStart; //Hsm 24112026: was 1.01
             count = 0;
             InitializeNeuronsPosition2();
             PlotNetAll();
@@ -485,6 +508,7 @@ namespace VnnBp
             panel2.Refresh();
             if (e.Button == MouseButtons.Left)
             {
+                prePruneSnapshot = proj.vnnnet[thisNet].CreateCompleteSnapshot(); //Hsm 24112026
                 proj.vnnnet[thisNet].SavePrePrineWeights();
                 PruneNet();
                 FixNeuronConnSize();
@@ -493,7 +517,14 @@ namespace VnnBp
             if (e.Button == MouseButtons.Right)
             {
                 // Undo prune: restore pre-prune snapshot
-                proj.vnnnet[thisNet].RestorePrePrineWeights();
+                if (prePruneSnapshot != null) //Hsm 24112026: exact undo of the last Prune press
+                {
+                    proj.vnnnet[thisNet].RestoreCompleteSnapshot(prePruneSnapshot);
+                    FixNeuronConnSize();
+                    proj.vnnnet[thisNet].UpdateNuLayers();
+                }
+                else
+                    proj.vnnnet[thisNet].RestorePrePrineWeights();
             }
             lblNuMx.Text = proj.vnnnet[thisNet].maxNeurons.ToString();
             lblConMx.Text = proj.vnnnet[thisNet].maxConnections.ToString();
@@ -504,6 +535,32 @@ namespace VnnBp
         //*********************************************************
         private void PruneNet()
         {
+            // Hsm 24112026 (Step 1): Prune box = "auto" -> automatic feedback-gated pruning (no threshold).
+            // Any number keeps the classic prune below exactly as before.
+            if (txbxPrun.Text.Trim().Equals("auto", StringComparison.OrdinalIgnoreCase))
+            {
+                RunAutoPrune();
+                return;
+            }
+            // Hsm 29112026 (Step 8): Prune box "exp40 [options]" starts the batch experiment in its own
+            // console window (this window stays free); results go to Results\Exp40_MixedTypes\<time>\.
+            string pbx = txbxPrun.Text.Trim();
+            if (pbx.StartsWith("exp40", StringComparison.OrdinalIgnoreCase))
+            {
+                string opts = pbx.Substring(5).Trim();
+                System.Diagnostics.Process.Start(Application.ExecutablePath, "--exp40 " + opts);
+                MessageBox.Show("Experiment 40 started in its own window.\r\nResults: Results\\Exp40_MixedTypes\\<date_time>\\",
+                    "Exp40");
+                return;
+            }
+            if (ParseTrainPruneMode()) // "early"/"noise": a Prune* press runs one paired step now
+            {
+                int got = RunTrainPruneStep("manual");
+                MessageBox.Show("Paired prune step: " + got + " cut(s) accepted.\r\nConnections: " +
+                    proj.vnnnet[thisNet].maxConnections + "   Neurons: " + proj.vnnnet[thisNet].maxNeurons,
+                    "Prune step");
+                return;
+            }
             // Intended algorithm:
             // snapshot → remove connections → cleanup neurons → topology check →
             // 10k sample retrain → pure validation → accept or full restore.
@@ -623,6 +680,282 @@ namespace VnnBp
                     "\r\n(10k = sample updates, not full epochs)",
                     "Prune / Retrain");
             }
+        }
+
+        //*********************************************************
+        // Hsm 24112026 (Step 2): prune while training.
+        //   early [f] : first pruning step when val loss <= f x (loss at Train start), default f = 0.10;
+        //               again each time the loss falls another 30%, and whenever learning levels off.
+        //   noise [n] : train with neuron noise n (default 0.05) so the error cannot sink to ~0;
+        //               a pruning step every time learning levels off.
+        // Each step compares every cut with an uncut twin trained the same way (AutoPruner.PruneStepPaired).
+        // After 3 steps at a plateau with no accepted cut, training stops and the result is shown.
+        private bool ParseTrainPruneMode()
+        {
+            string t = txbxPrun.Text.Trim().ToLowerInvariant();
+            string[] tok = t.Split(new char[] { ' ', ',', ';' }, StringSplitOptions.RemoveEmptyEntries);
+            bool early = false, noise = false;
+            double frac = 0.10, lvl = 0.05;
+            for (int i = 0; i < tok.Length; i++)
+            {
+                double v;
+                bool hasNum = i + 1 < tok.Length && double.TryParse(tok[i + 1],
+                    System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v);
+                if (tok[i] == "early")
+                {
+                    early = true;
+                    if (hasNum && double.TryParse(tok[i + 1], System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out v) && v > 0 && v < 1) { frac = v; i++; }
+                }
+                else if (tok[i] == "noise")
+                {
+                    noise = true;
+                    if (hasNum && double.TryParse(tok[i + 1], System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out v) && v >= 0) { lvl = v; i++; }
+                }
+            }
+            tpEarly = early; tpNoiseMode = noise; tpEarlyFrac = frac; tpNoiseLevel = lvl;
+            return early || noise;
+        }
+
+        private void ResetTrainPrune()
+        {
+            tpInitLoss = -1; tpBest = double.MaxValue; tpLastTriggerLoss = double.MaxValue;
+            tpChecksSinceBest = 0; tpFailedAtPlateau = 0; tpSteps = 0; tpStarted = false;
+            tpPruner = null;
+            VnnBpLib.VnnBpNet net = proj.vnnnet[thisNet];
+            tpConnStart = net.maxConnections; tpNeuStart = net.maxNeurons;
+            if (ParseTrainPruneMode())
+            {
+                net.TrainNoise = tpNoiseMode ? tpNoiseLevel : 0;
+                tpInitLoss = get_validation_loss();
+                tpBest = tpInitLoss;
+            }
+            else
+                net.TrainNoise = 0;
+        }
+
+        // Called every 10 training ticks. Returns true if training was stopped.
+        private bool TrainPruneCheck()
+        {
+            VnnBpLib.VnnBpNet net = proj.vnnnet[thisNet];
+            if (!ParseTrainPruneMode()) { net.TrainNoise = 0; return false; }
+            net.TrainNoise = tpNoiseMode ? tpNoiseLevel : 0;
+            double vl = get_validation_loss();
+            if (tpInitLoss < 0) { tpInitLoss = vl; tpBest = vl; return false; }
+            if (vl < tpBest * 0.99) { tpBest = vl; tpChecksSinceBest = 0; }
+            else tpChecksSinceBest++;
+            bool plateau = tpChecksSinceBest >= TpPlateauChecks;
+
+            bool trigger = plateau;                       // levelled off: always a good moment
+            if (tpEarly)
+            {
+                if (!tpStarted) trigger |= vl <= tpEarlyFrac * tpInitLoss;
+                else trigger |= vl <= 0.7 * tpLastTriggerLoss;
+            }
+            if (!trigger) return false;
+
+            timer1.Stop();
+            tpStarted = true;
+            int got = RunTrainPruneStep(tpNoiseMode ? "noise" : "early");
+            tpLastTriggerLoss = get_validation_loss();
+            tpBest = tpLastTriggerLoss;
+            tpChecksSinceBest = 0;
+            if (got > 0) tpFailedAtPlateau = 0;
+            else if (plateau) tpFailedAtPlateau++;
+
+            if (tpFailedAtPlateau >= 3)
+            {
+                btnTrainStop.Text = "Train";
+                net.TrainNoise = 0;
+                researchLogger.ExportFinalNetwork(net);
+                string eq = net.ExportEquation();
+                if (eq.Length > 1500) eq = eq.Substring(0, 1500) + "\r\n...";
+                MessageBox.Show(
+                    "Prune-while-training finished (3 steps at a plateau without an accepted cut)." +
+                    "\r\nMode: " + txbxPrun.Text.Trim() + "   steps: " + tpSteps +
+                    "   attempts: " + tpPruner.TotalAttempts + "   accepted: " + tpPruner.TotalAccepted +
+                    "\r\nConnections: " + tpConnStart + " -> " + net.maxConnections +
+                    "\r\nNeurons: " + tpNeuStart + " -> " + net.maxNeurons +
+                    "\r\nVal loss (noise-free): " + get_validation_loss().ToString("G4") +
+                    "\r\n(right-click Prune* does NOT undo this; Rand restarts)" +
+                    "\r\n\r\n" + eq +
+                    "\r\nLog: " + Path.Combine(researchLogger.Folder, "auto_prune_log.csv"),
+                    "Prune while training");
+                return true;
+            }
+            timer1.Start();
+            return false;
+        }
+
+        private int RunTrainPruneStep(string tag)
+        {
+            EnsureDatasetSplit();
+            VnnBpLib.VnnBpNet net = proj.vnnnet[thisNet];
+            if (net.conn != null)
+                net.maxConnections = Math.Min(net.maxConnections, net.conn.Length);
+            if (researchLogger == null)
+                researchLogger = new VnnBpLib.ResearchLogger(
+                    Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "logs"));
+            if (tpPruner == null)
+            {
+                VnnBpLib.AutoPruneSettings st = new VnnBpLib.AutoPruneSettings();
+                st.Seed = DataRandomSeed;
+                tpPruner = new VnnBpLib.AutoPruner(net, ActiveTrainIn(), ActiveTrainOut(),
+                    ActiveValIn(), ActiveValOut(), st, researchLogger.Folder);
+                tpPruner.AttemptLogged = delegate (int a, int b, int cB, int cA, double lB, double lA, bool ok, int cyc)
+                {
+                    researchLogger.LogPruningAttempt(a, b, cB, cA, lB, lA, ok, cyc);
+                };
+            }
+            string oldTitle = this.Text;
+            tpPruner.Progress = delegate (string msg)
+            {
+                this.Text = "TrainNet- " + tag + " prune step " + (tpSteps + 1) + ": " + msg;
+                if (lblConMx != null) { lblConMx.Text = net.maxConnections.ToString(); lblConMx.Refresh(); }
+                if (lblNuMx != null) { lblNuMx.Text = net.maxNeurons.ToString(); lblNuMx.Refresh(); }
+            };
+            Cursor oldCursor = this.Cursor;
+            this.Cursor = Cursors.WaitCursor;
+            int got = 0;
+            try
+            {
+                got = tpPruner.PruneStepPaired(TpStepBudget, tag);
+            }
+            finally
+            {
+                this.Cursor = oldCursor;
+                this.Text = oldTitle;
+            }
+            tpSteps++;
+            FixNeuronConnSize();
+            minErr = double.MaxValue;
+            if (lblConMx != null) lblConMx.Text = net.maxConnections.ToString();
+            if (lblNuMx != null) lblNuMx.Text = net.maxNeurons.ToString();
+            panel2.Refresh();
+            PlotNetAll();
+            if (demo != null) demo.pbxNetVw.Image = pictureBox2.Image;
+            researchLogger.ExportFinalNetwork(net);
+            return got;
+        }
+
+        //*********************************************************
+        // Hsm 24112026 (Step 1): one press prunes as far as the validation data allows.
+        // See NnBpLib\PruneGate.cs for the method; every attempt goes to logs\auto_prune_log.csv
+        // (and, in the old format, to logs\pruning_history.csv).
+        // Hsm 29112026 (Step 6): limits for the repeated rounds of one Prune* press in "auto" mode.
+        const int AutoPruneMaxRounds = 10;
+        const double AutoPruneDriftLimit = 3.0;
+        private void RunAutoPrune()
+        {
+            EnsureDatasetSplit();
+            VnnBpLib.VnnBpNet net = proj.vnnnet[thisNet];
+            if (net.conn != null)
+                net.maxConnections = Math.Min(net.maxConnections, net.conn.Length);
+            if (researchLogger == null)
+                researchLogger = new VnnBpLib.ResearchLogger(
+                    Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "logs"));
+
+            bool wasTraining = timer1.Enabled;
+            timer1.Stop();                       // no training ticks while pruning
+            string oldTitle = this.Text;
+            Cursor oldCursor = this.Cursor;
+            this.Cursor = Cursors.WaitCursor;
+
+            VnnBpLib.AutoPruneSettings st = new VnnBpLib.AutoPruneSettings();
+            st.Seed = DataRandomSeed;
+            VnnBpLib.AutoPruner pruner = new VnnBpLib.AutoPruner(
+                net, ActiveTrainIn(), ActiveTrainOut(), ActiveValIn(), ActiveValOut(),
+                st, researchLogger.Folder);
+            pruner.Progress = delegate (string msg)
+            {
+                this.Text = "TrainNet- auto prune: " + msg;
+                if (lblConMx != null) { lblConMx.Text = net.maxConnections.ToString(); lblConMx.Refresh(); }
+                if (lblNuMx != null) { lblNuMx.Text = net.maxNeurons.ToString(); lblNuMx.Refresh(); }
+            };
+            pruner.AttemptLogged = delegate (int a, int b, int cB, int cA, double lB, double lA, bool ok, int cyc)
+            {
+                researchLogger.LogPruningAttempt(a, b, cB, cA, lB, lA, ok, cyc);
+            };
+
+            // Hsm 29112026 (Step 6): ONE press runs auto-prune rounds until a round removes nothing.
+            // Each round re-measures the reference and noise on the current net (as a second press did before).
+            // Safety: at most AutoPruneMaxRounds rounds, and stop if the reference loss has grown above
+            // AutoPruneDriftLimit x the reference of the first round.
+            VnnBpLib.AutoPruneResult r = null;
+            VnnBpLib.AutoPruneResult first = null;
+            int rounds = 0, totAttempts = 0, totAccepted = 0;
+            string roundStop = "";
+            try
+            {
+                for (rounds = 1; rounds <= AutoPruneMaxRounds; rounds++)
+                {
+                    VnnBpLib.AutoPruner pr = rounds == 1 ? pruner : new VnnBpLib.AutoPruner(
+                        net, ActiveTrainIn(), ActiveTrainOut(), ActiveValIn(), ActiveValOut(),
+                        st, researchLogger.Folder);
+                    pr.Progress = pruner.Progress;
+                    pr.AttemptLogged = pruner.AttemptLogged;
+                    r = pr.Run();
+                    if (first == null) first = r;
+                    totAttempts += r.Attempts;
+                    totAccepted += r.Accepted;
+                    if (r.StopReason.StartsWith("refused"))          //Hsm 29112026 Step 7
+                    {
+                        roundStop = r.StopReason;
+                        break;
+                    }
+                    if (r.Accepted == 0)
+                    {
+                        roundStop = "converged: round " + rounds + " removed nothing";
+                        break;
+                    }
+                    if (first.ReferenceLoss > 0 &&
+                        (r.ReferenceLoss > AutoPruneDriftLimit * first.ReferenceLoss ||
+                         r.FinalLoss > AutoPruneDriftLimit * first.ReferenceLoss))   //Step 7: also within a round
+                    {
+                        roundStop = "stopped: loss grew above " + AutoPruneDriftLimit + "x the first reference";
+                        break;
+                    }
+                    if (rounds == AutoPruneMaxRounds)
+                        roundStop = "stopped: " + AutoPruneMaxRounds + " rounds";
+                }
+                if (rounds > AutoPruneMaxRounds) rounds = AutoPruneMaxRounds;
+            }
+            finally
+            {
+                this.Cursor = oldCursor;
+                this.Text = oldTitle;
+            }
+            if (first != null && r != null)
+            {
+                r.ConnectionsBefore = first.ConnectionsBefore;
+                r.NeuronsBefore = first.NeuronsBefore;
+                r.StartLoss = first.StartLoss;
+                r.Attempts = totAttempts;
+                r.Accepted = totAccepted;
+                r.StopReason = roundStop + " (" + rounds + " round" + (rounds == 1 ? "" : "s") + ")";
+            }
+            net.ValidateTopology();
+            researchLogger.ExportFinalNetwork(net);
+
+            string eq = net.ExportEquation();
+            if (eq.Length > 1500) eq = eq.Substring(0, 1500) + "\r\n...";
+            MessageBox.Show(
+                "Auto prune finished (" + r.StopReason + ")." +
+                "\r\nAttempts: " + r.Attempts + "   accepted: " + r.Accepted +
+                "\r\nConnections: " + r.ConnectionsBefore + " -> " + r.ConnectionsAfter +
+                "\r\nNeurons: " + r.NeuronsBefore + " -> " + r.NeuronsAfter +
+                "\r\nVal loss: start " + r.StartLoss.ToString("G4") +
+                ", reference " + r.ReferenceLoss.ToString("G4") +
+                ", final " + r.FinalLoss.ToString("G4") +
+                "\r\nRetrain noise level: " + r.NoiseLevel.ToString("G3") +
+                "\r\n(right-click Prune* = undo)" +
+                "\r\n\r\n" + eq +
+                "\r\nLog: " + r.LogPath,
+                "Auto Prune");
+
+            if (wasTraining)
+                timer1.Start();
         }
 
         private static double CalculateAllowedPruningLoss(double baselineLoss, double pruningFactor)

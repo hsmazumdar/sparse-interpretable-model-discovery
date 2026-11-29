@@ -1,0 +1,23 @@
+﻿# auto prune started 2026-11-29 15:10:30  conns=47 neurons=16 retrainCycles=10000 controlRuns=3 sigma=2 maxAttempts=100 hiddenTypes=[exp+:13]
+attempt,kind,size,conns_before,conns_after,neurons_before,neurons_after,ref_loss,cand_loss,mean_diff,tolerance,retrain_cycles,accepted
+control1,none,0,47,47,16,16,0.0113756,0.0113756,0,0,10000,1
+control2,none,0,47,47,16,16,0.0111042,0.0111042,0,0,10000,1
+control3,none,0,47,47,16,16,0.0110338,0.0110338,0,0,10000,1
+1,smallest,35,47,47,16,16,0.0110338,0.0666031,0.0555694,0.00110338,10000,0
+2,smallest,17,47,16,16,7,0.0110338,0.00783855,-0.00319524,0.00110338,10000,1
+3,smallest,12,16,16,7,7,0.0110338,0.0322479,0.0212141,0.00110338,10000,0
+4,smallest,6,16,5,7,4,0.0110338,0.00939821,-0.00163557,0.00110338,10000,1
+5,smallest,4,5,5,4,4,0.0110338,0.0411091,0.0300753,0.00110338,10000,0
+6,smallest,2,5,2,4,3,0.0110338,0.0107621,-0.000271671,0.00110338,20000,1
+7,smallest,1,2,2,3,3,0.0110338,0.0416191,0.0305853,0.00110338,10000,0
+8,smallest,1,2,2,3,3,0.0110338,0.0413503,0.0303165,0.00110338,10000,0
+9,single,1,2,2,3,3,0.0110338,0.257987,0.246954,0.00110338,10000,0
+# finished: attempts=9 accepted=3 conns 47->2 neurons 16->3 loss start=0.0120306 ref=0.0110338 final=0.0107621 noise=0.0003418 stop=no cut of any kind passes the validation gate hiddenTypesKept=[none]
+# auto prune started 2026-11-29 15:10:30  conns=2 neurons=3 retrainCycles=10000 controlRuns=3 sigma=2 maxAttempts=100 hiddenTypes=[none]
+attempt,kind,size,conns_before,conns_after,neurons_before,neurons_after,ref_loss,cand_loss,mean_diff,tolerance,retrain_cycles,accepted
+control1,none,0,2,2,3,3,0.00961478,0.00961478,0,0,10000,1
+control2,none,0,2,2,3,3,0.00962446,0.00962446,0,0,10000,1
+control3,none,0,2,2,3,3,0.00964325,0.00964325,0,0,10000,1
+1,smallest,1,2,2,3,3,0.00961478,0.0415624,0.0319476,0.000961478,10000,0
+2,single,1,2,2,3,3,0.00961478,0.258523,0.248908,0.000961478,10000,0
+# finished: attempts=2 accepted=0 conns 2->2 neurons 3->3 loss start=0.0107621 ref=0.00961478 final=0.00961478 noise=2.847E-05 stop=no cut of any kind passes the validation gate hiddenTypesKept=[none]

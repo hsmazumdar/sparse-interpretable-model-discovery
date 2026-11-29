@@ -1,0 +1,40 @@
+﻿# auto prune started 2026-11-29 15:10:20  conns=53 neurons=17 retrainCycles=10000 controlRuns=3 sigma=2 maxAttempts=100 hiddenTypes=[y=x:2 exp+:1 exp+-:4 sqrt:3 sq:4]
+attempt,kind,size,conns_before,conns_after,neurons_before,neurons_after,ref_loss,cand_loss,mean_diff,tolerance,retrain_cycles,accepted
+control1,none,0,53,53,17,17,0.00422679,0.00422679,0,0,10000,1
+control2,none,0,53,53,17,17,0.00429407,0.00429407,0,0,10000,1
+control3,none,0,53,53,17,17,0.00665773,0.00665773,0,0,10000,1
+1,smallest,40,53,53,17,17,0.00422679,0.00839326,0.00416647,0.000422679,30000,0
+2,smallest,20,53,26,17,12,0.00422679,0.00375642,-0.000470367,0.000422679,20000,1
+3,smallest,20,26,26,12,12,0.00422679,0.00636168,0.00213489,0.000422679,30000,0
+4,smallest,10,26,12,12,8,0.00422679,0.00453935,0.000312559,0.000422679,30000,1
+5,smallest,9,12,12,8,8,0.00422679,0.041114,0.0368872,0.000422679,10000,0
+6,smallest,4,12,8,8,6,0.00422679,0.00424671,1.99192E-05,0.000422679,20000,1
+7,smallest,6,8,8,6,6,0.00422679,NaN,0,0,0,0
+8,smallest,3,8,5,6,5,0.00422679,0.0039018,-0.000324986,0.000422679,10000,1
+9,smallest,4,5,5,5,5,0.00422679,NaN,0,0,0,0
+10,smallest,2,5,5,5,5,0.00422679,0.00516877,0.000941977,0.000422679,20000,0
+11,smallest,1,5,3,5,4,0.00422679,0.00376919,-0.000457596,0.000422679,30000,1
+12,smallest,2,3,3,4,4,0.00422679,NaN,0,0,0,0
+13,smallest,1,3,3,4,4,0.00422679,0.069836,0.0656092,0.000422679,10000,0
+14,smallest,1,3,3,4,4,0.00422679,0.0693847,0.0651579,0.000422679,10000,0
+15,neuron2,3,3,3,4,4,0.00422679,NaN,0,0,0,0
+16,single,1,3,3,4,4,0.00422679,NaN,0,0,0,0
+17,single,1,3,3,4,4,0.00422679,0.259197,0.25497,0.000422679,10000,0
+18,random,2,3,3,4,4,0.00422679,NaN,0,0,0,0
+19,random,2,3,3,4,4,0.00422679,NaN,0,0,0,0
+20,random,2,3,3,4,4,0.00422679,NaN,0,0,0,0
+# finished: attempts=20 accepted=5 conns 53->3 neurons 17->4 loss start=0.0051373 ref=0.00422679 final=0.00376919 noise=0.002431 stop=no cut of any kind passes the validation gate hiddenTypesKept=[y=x:1]
+# auto prune started 2026-11-29 15:10:20  conns=3 neurons=4 retrainCycles=10000 controlRuns=3 sigma=2 maxAttempts=100 hiddenTypes=[y=x:1]
+attempt,kind,size,conns_before,conns_after,neurons_before,neurons_after,ref_loss,cand_loss,mean_diff,tolerance,retrain_cycles,accepted
+control1,none,0,3,3,4,4,0.00324087,0.00324087,0,0,10000,1
+control2,none,0,3,3,4,4,0.00348971,0.00348971,0,0,10000,1
+control3,none,0,3,3,4,4,0.00394081,0.00394081,0,0,10000,1
+1,smallest,2,3,3,4,4,0.00324087,NaN,0,0,0,0
+2,smallest,1,3,3,4,4,0.00324087,0.0746528,0.0714119,0.000324087,10000,0
+3,neuron2,3,3,3,4,4,0.00324087,NaN,0,0,0,0
+4,single,1,3,3,4,4,0.00324087,NaN,0,0,0,0
+5,single,1,3,3,4,4,0.00324087,0.259197,0.255956,0.000324087,10000,0
+6,random,2,3,3,4,4,0.00324087,NaN,0,0,0,0
+7,random,2,3,3,4,4,0.00324087,NaN,0,0,0,0
+8,random,2,3,3,4,4,0.00324087,NaN,0,0,0,0
+# finished: attempts=8 accepted=0 conns 3->3 neurons 4->4 loss start=0.00376919 ref=0.00324087 final=0.00324087 noise=0.0006999 stop=no cut of any kind passes the validation gate hiddenTypesKept=[y=x:1]

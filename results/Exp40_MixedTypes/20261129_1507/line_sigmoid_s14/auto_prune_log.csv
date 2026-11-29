@@ -1,0 +1,25 @@
+﻿# auto prune started 2026-11-29 15:10:33  conns=35 neurons=13 retrainCycles=10000 controlRuns=3 sigma=2 maxAttempts=100 hiddenTypes=[exp+:10]
+attempt,kind,size,conns_before,conns_after,neurons_before,neurons_after,ref_loss,cand_loss,mean_diff,tolerance,retrain_cycles,accepted
+control1,none,0,35,35,13,13,0.00992251,0.00992251,0,0,10000,1
+control2,none,0,35,35,13,13,0.00992323,0.00992323,0,0,10000,1
+control3,none,0,35,35,13,13,0.00996062,0.00996062,0,0,10000,1
+1,smallest,26,35,35,13,13,0.00992251,0.0654102,0.0554877,0.000992251,10000,0
+2,smallest,13,35,17,13,8,0.00992251,0.00887321,-0.0010493,0.000923829,10000,1
+3,smallest,13,17,17,8,8,0.00992251,0.016653,0.00673046,0.000992251,30000,0
+4,smallest,6,17,8,8,5,0.00992251,0.00741652,-0.00250599,0.000992251,20000,1
+5,smallest,6,8,8,5,5,0.00992251,0.0603938,0.0504713,0.000992251,10000,0
+6,smallest,3,8,8,5,5,0.00992251,0.0726422,0.0627197,0.000992251,10000,0
+7,smallest,1,8,5,5,4,0.00992251,0.00660975,-0.00331276,0.000992251,10000,1
+8,smallest,2,5,2,4,3,0.00992251,0.00684409,-0.00307842,0.000856239,10000,1
+9,smallest,1,2,2,3,3,0.00992251,0.0637066,0.0537841,0.000992251,10000,0
+10,smallest,1,2,2,3,3,0.00992251,0.0644092,0.0544867,0.000992251,10000,0
+11,single,1,2,2,3,3,0.00992251,0.259143,0.24922,0.000992251,10000,0
+# finished: attempts=11 accepted=4 conns 35->2 neurons 13->3 loss start=0.0107357 ref=0.00992251 final=0.00684409 noise=3.81E-05 stop=no cut of any kind passes the validation gate hiddenTypesKept=[none]
+# auto prune started 2026-11-29 15:10:33  conns=2 neurons=3 retrainCycles=10000 controlRuns=3 sigma=2 maxAttempts=100 hiddenTypes=[none]
+attempt,kind,size,conns_before,conns_after,neurons_before,neurons_after,ref_loss,cand_loss,mean_diff,tolerance,retrain_cycles,accepted
+control1,none,0,2,2,3,3,0.00696714,0.00696714,0,0,10000,1
+control2,none,0,2,2,3,3,0.00681589,0.00681589,0,0,10000,1
+control3,none,0,2,2,3,3,0.0068887,0.0068887,0,0,10000,1
+1,smallest,1,2,2,3,3,0.00681589,0.0637968,0.0569809,0.000681589,10000,0
+2,single,1,2,2,3,3,0.00681589,0.259146,0.25233,0.000681589,10000,0
+# finished: attempts=2 accepted=0 conns 2->2 neurons 3->3 loss start=0.00684409 ref=0.00681589 final=0.00681589 noise=0.0001512 stop=no cut of any kind passes the validation gate hiddenTypesKept=[none]

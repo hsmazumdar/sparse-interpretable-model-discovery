@@ -23,12 +23,33 @@ namespace VnnBp
         //**********************************************************
         private void ImageIO_Shown(object sender, EventArgs e)
         {
-            comboBox1.Items.Clear();
-            for (int i = 0; i < proj.vnnnet[proj.selNet].neuron.Length; i++)
+            RefreshNeuronList();
+        }
+        //**********************************************************
+        // Hsm 29112026: pruning removes neurons, so the list "Sel Out Nu" is rebuilt from the CURRENT number of
+        // neurons. If that number changed (or the selected neuron no longer exists) the last neuron = the output
+        // neuron is selected, so the monitored neuron is never beyond the end of the net (that crashed before).
+        private int listedNeurons = -1;
+        private int RefreshNeuronList()
+        {
+            int n = proj.vnnnet[proj.selNet].maxNeurons;
+            int sel = -1;
+            if (comboBox1.SelectedIndex >= 0 && comboBox1.SelectedIndex < comboBox1.Items.Count)
+                sel = (int)comboBox1.Items[comboBox1.SelectedIndex] - 1;
+            if (n != listedNeurons || comboBox1.Items.Count != n)
             {
-                comboBox1.Items.Add(i + 1);
+                comboBox1.Items.Clear();
+                for (int i = 0; i < n; i++)
+                    comboBox1.Items.Add(i + 1);
+                if (n != listedNeurons)
+                    sel = -1;                 // net changed: monitor the output neuron
+                listedNeurons = n;
             }
-            comboBox1.SelectedIndex = comboBox1.Items.Count - 1;
+            if (sel < 0 || sel >= n)
+                sel = n - 1;
+            if (n > 0)
+                comboBox1.SelectedIndex = sel;
+            return sel;
         }
         //**********************************************************
         private void btnExit_Click(object sender, EventArgs e)
@@ -43,10 +64,16 @@ namespace VnnBp
         //**********************************************************
         private void btnUpdate_Click(object sender, EventArgs e)
         {
-            int si = comboBox1.SelectedIndex;
-            int nno = (int)comboBox1.Items[si] - 1;
+            int nno = RefreshNeuronList();   //Hsm 29112026: always a neuron that exists (output after pruning)
+            if (nno < 0)
+                return;
             //int nno = int.Parse(comboBox1.SelectedText);
             Bitmap bm1 = (Bitmap)pictureBox1.Image;
+            if (bm1 == null)
+            {
+                MessageBox.Show("Load an input image first.", "ImageIO");
+                return;
+            }
             Bitmap bm2 = new Bitmap(bm1.Width, bm1.Height);
             for (int y = 0; y < bm1.Height; y++)
             {
@@ -65,12 +92,6 @@ namespace VnnBp
                 }
             }
             pictureBox2.Image=bm2;
-            comboBox1.Items.Clear();
-            for (int i = 0; i < proj.vnnnet[proj.selNet].neuron.Length; i++)
-            {
-                comboBox1.Items.Add(i + 1);
-            }
-            comboBox1.SelectedIndex = comboBox1.Items.Count - 1;
         }
         //**********************************************************
         private void btnLoad_Click(object sender, EventArgs e)

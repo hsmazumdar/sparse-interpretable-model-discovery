@@ -6,6 +6,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using System.IO;
+using System.Globalization;
 
 namespace VnnBp
 {
@@ -35,17 +36,138 @@ namespace VnnBp
         {
             string name = netNameTxBx.Text;
             string conTyp = connTypeCoboBx.SelectedItem.ToString();
+            if (conTyp == "Partly Conn" && !AskPartialPercent()) //Hsm 23112026
+                return;                                          // cancelled: stay in this dialog
+            if (conTyp == "Partly Conn" && !AskMixedTypes())     //Hsm 29112026 Step 4
+                return;
             netConfigStr = name + "," + txBxInNu.Text + ',' + txBxOutNu.Text + ',' + conTyp + ',' + txBxHdnNu.Text;
-            string[] lns = new string[6];
+            string[] lns = new string[9];
             lns[0] = netNameTxBx.Text;
             lns[1] = txBxInNu.Text;
             lns[2] = txBxHdnNu.Text;
             lns[3] = txBxOutNu.Text;
             lns[4] = connTypeCoboBx.SelectedIndex.ToString();
             lns[5] = rtbxDetails.Text;
+            lns[6] = VnnBpLib.VnnBpNet.PartialPercent.ToString(CultureInfo.InvariantCulture);
+            lns[7] = VnnBpLib.VnnBpNet.MixedTypes ? "1" : "0";        //Hsm 29112026 Step 4
+            lns[8] = VnnBpLib.VnnBpNet.MixedTypePool;
             netDetail = rtbxDetails.Text; 
             File.WriteAllLines("NetPara.txt", lns);
             this.Close();
+        }
+        //*****************************************************
+        // Partly Conn: show the fully connected count (no within-layer connections) and ask what percentage to keep.
+        private bool AskPartialPercent()
+        {
+            int[] lyr;
+            try
+            {
+                lyr = ParseLayers();
+            }
+            catch
+            {
+                MessageBox.Show("Please check the neuron numbers (hidden layers e.g. 10,10,10).", "Partly Conn");
+                return false;
+            }
+            int full = VnnBpLib.VnnBpNet.CrossLayerCount(lyr);
+            for (; ; )
+            {
+                string ans = PromptText("Partly Conn",
+                    "Fully connected net (no connections within a layer): " + full + " connections.\r\n\r\n" +
+                    "Percentage of these to connect at random (1-100):",
+                    VnnBpLib.VnnBpNet.PartialPercent.ToString(CultureInfo.InvariantCulture));
+                if (ans == null)
+                    return false;
+                double pct;
+                if (double.TryParse(ans.Trim().TrimEnd('%').Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out pct) && pct > 0 && pct <= 100)
+                {
+                    VnnBpLib.VnnBpNet.PartialPercent = pct;
+                    return true;
+                }
+                MessageBox.Show("Please enter a number between 1 and 100.", "Partly Conn");
+            }
+        }
+        //*****************************************************
+        // Step 4 (Hsm 29112026): random mixed neuron types for the hidden neurons of a new Partly Conn net.
+        // Answer "no" (or 0 / off) for all hidden neurons exp+ as before; otherwise a list such as
+        // "y=x:20,exp+:20,exp+-:20,sqrt:20,sq:20" (type:share; sqrt = quadratic-sigmoid, sq = quadratic-linear).
+        private bool AskMixedTypes()
+        {
+            string cur = VnnBpLib.VnnBpNet.MixedTypes ? VnnBpLib.VnnBpNet.MixedTypePool : "no";
+            for (; ; )
+            {
+                string ans = PromptText("Mixed neuron types",
+                    "Hidden neuron types, as type:share (y=x, exp+, exp+-, sqrt, sq),\r\n" +
+                    "e.g. y=x:20,exp+:20,exp+-:20,sqrt:20,sq:20   -  or  no  = all exp+ as before:",
+                    cur);
+                if (ans == null)
+                    return false;
+                string a = ans.Trim();
+                string al = a.ToLowerInvariant();
+                if (al == "" || al == "no" || al == "0" || al == "off" || al == "none")
+                {
+                    VnnBpLib.VnnBpNet.MixedTypes = false;
+                    return true;
+                }
+                short[] fun;
+                double[] share;
+                string err;
+                if (VnnBpLib.VnnBpNet.ParseTypePool(a, out fun, out share, out err))
+                {
+                    VnnBpLib.VnnBpNet.MixedTypes = true;
+                    VnnBpLib.VnnBpNet.MixedTypePool = a;
+                    return true;
+                }
+                MessageBox.Show("Type list not valid: " + err, "Mixed neuron types");
+                cur = a;
+            }
+        }
+        //*****************************************************
+        private int[] ParseLayers()
+        {
+            List<int> l = new List<int>();
+            l.Add(int.Parse(txBxInNu.Text.Trim()));
+            foreach (string w in txBxHdnNu.Text.Split(','))
+            {
+                string t = w.Trim();
+                if (t == "" || t == "0")
+                    continue;
+                l.Add(int.Parse(t));
+            }
+            l.Add(int.Parse(txBxOutNu.Text.Trim()));
+            return l.ToArray();
+        }
+        //*****************************************************
+        // Small input box (returns null on Cancel).
+        private static string PromptText(string title, string message, string value)
+        {
+            using (Form f = new Form())
+            {
+                f.Text = title;
+                f.FormBorderStyle = FormBorderStyle.FixedDialog;
+                f.StartPosition = FormStartPosition.CenterParent;
+                f.MinimizeBox = false;
+                f.MaximizeBox = false;
+                f.ClientSize = new Size(380, 140);
+                Label lb = new Label();
+                lb.Text = message;
+                lb.SetBounds(12, 10, 356, 60);
+                TextBox tb = new TextBox();
+                tb.Text = value;
+                tb.SetBounds(12, 74, 356, 22);   //Hsm 29112026: wide enough for the type list
+                Button ok = new Button();
+                ok.Text = "OK";
+                ok.DialogResult = DialogResult.OK;
+                ok.SetBounds(212, 104, 75, 25);
+                Button cancel = new Button();
+                cancel.Text = "Cancel";
+                cancel.DialogResult = DialogResult.Cancel;
+                cancel.SetBounds(293, 104, 75, 25);
+                f.Controls.AddRange(new Control[] { lb, tb, ok, cancel });
+                f.AcceptButton = ok;
+                f.CancelButton = cancel;
+                return f.ShowDialog() == DialogResult.OK ? tb.Text : null;
+            }
         }
         //*****************************************************
         private void NetPara_Shown(object sender, EventArgs e)
@@ -59,6 +181,15 @@ namespace VnnBp
                 txBxOutNu.Text = lns[3];
                 int no = int.Parse(lns[4]);
                 connTypeCoboBx.SelectedIndex = no;
+                double pct;
+                if (lns.Length > 6 && double.TryParse(lns[6], NumberStyles.Float, CultureInfo.InvariantCulture, out pct) && pct > 0 && pct <= 100)
+                    VnnBpLib.VnnBpNet.PartialPercent = pct;            // last percentage used
+                if (lns.Length > 8)                                    // Step 4: last type mix used
+                {
+                    VnnBpLib.VnnBpNet.MixedTypes = lns[7].Trim() == "1";
+                    if (lns[8].Trim() != "")
+                        VnnBpLib.VnnBpNet.MixedTypePool = lns[8].Trim();
+                }
             }
             netNo = 0;
             return;

@@ -1,0 +1,7 @@
+﻿# auto prune started 2026-11-29 15:12:48  conns=112 neurons=25 retrainCycles=10000 controlRuns=3 sigma=2 maxAttempts=100 hiddenTypes=[y=x:4 exp+:4 exp+-:4 sqrt:4 sq:6]
+attempt,kind,size,conns_before,conns_after,neurons_before,neurons_after,ref_loss,cand_loss,mean_diff,tolerance,retrain_cycles,accepted
+control1,none,0,112,112,25,25,0.186093,0.186093,0,0,10000,1
+control2,none,0,112,112,25,25,0.0648727,0.0648727,0,0,10000,1
+control3,none,0,112,112,25,25,0.0687782,0.0687782,0,0,10000,1
+# refused: net not trained well enough (reference loss 0.06487 > 0.02209) - train further first
+# finished: attempts=0 accepted=0 conns 112->112 neurons 25->25 loss start=0.0110452 ref=0.0648727 final=0.0110452 noise=0.1212 stop=refused: net not trained well enough (reference loss 0.06487 > 0.02209) - train further first hiddenTypesKept=[y=x:4 exp+:4 exp+-:4 sqrt:4 sq:6]
