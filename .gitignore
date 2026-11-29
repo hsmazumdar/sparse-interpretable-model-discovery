@@ -25,3 +25,6 @@ _update/
 *.pfx
 *.snk
 push_to_github.bat
+push_log2.txt
+fix_legacy.bat
+_update2/

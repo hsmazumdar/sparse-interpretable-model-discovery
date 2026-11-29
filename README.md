@@ -66,7 +66,7 @@ Command-line options of the experiment: `NnPruneHsm.exe --exp40 [--seeds 30] [--
 | `scripts/` | `exp40_baselines.py`, `summarise_exp40.py`, `make_figures.py`, `neteq.py`, and the launchers' helpers `build.cmd`, `python.cmd` |
 | `figures/` | The four figures of the paper |
 | `docs/EXP40.md`, `docs/METHOD.md` | Protocol, definitions and the pruning algorithm |
-| `legacy/` | The earlier version of this project (Experiments 01–20, fully connected heterogeneous graph with polynomial export). Kept for the record; it is **not** the evidence for the current paper |
+| `legacy/` | Earlier versions of this project (Experiments 01–34: fully connected heterogeneous graph, polynomial export, SINDy/PySR comparisons, SRBench pilot, real data). Kept for the record; it is **not** the evidence for the current paper. See [`legacy/LEGACY.md`](legacy/LEGACY.md) |
 
 ## Licence
 
